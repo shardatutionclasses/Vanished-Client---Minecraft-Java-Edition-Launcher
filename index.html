@@ -833,6 +833,7 @@ async function addCustomMod() {
 function showHome() {
   setActiveNav("homeNav");
   document.getElementById("settings-panel").style.display = "none";
+  document.getElementById("skin-panel").style.display = "none";
   document.getElementById("mods-panel").style.display = "none";
   document.getElementById("launch-panel").style.display = "block";
   document.querySelector(".hero").style.display = "block";
@@ -841,6 +842,7 @@ function showHome() {
 
 function showSettings() {
   setActiveNav("settingsNav");
+  document.getElementById("skin-panel").style.display = "none";
   document.getElementById("settings-panel").style.display = "block";
   document.getElementById("mods-panel").style.display = "none";
   document.getElementById("launch-panel").style.display = "none";
