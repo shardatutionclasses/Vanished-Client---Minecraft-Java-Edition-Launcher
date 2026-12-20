@@ -436,6 +436,19 @@ button {
     </div>
   </div>
 
+  <section class="panel" id="settings-panel" style="display:none;">
+    <h2>Performance Settings</h2>
+    <label for="ramAllocation">Minecraft RAM Allocation</label>
+    <select id="ramAllocation">
+      <option value="2">2 GB — Low memory</option>
+      <option value="3" selected>3 GB — Recommended for 8 GB RAM</option>
+      <option value="4">4 GB — Higher allocation</option>
+    </select>
+    <p class="account-info">On an 8 GB laptop, 3 GB is recommended. Keep memory available for Windows and background apps.</p>
+    <button class="primary" onclick="saveSettings()">SAVE SETTINGS</button>
+    <p id="settingsMessage" class="account-info"></p>
+  </section>
+
   <section class="panel" id="launch-panel">
     <h2>Launch Minecraft</h2>
 
@@ -605,7 +618,8 @@ async function launchGame() {
     }
     const result = await window.vanished.launchMinecraft({
       username: selectedAccount || "",
-      version
+      version,
+      memoryGb: Number(localStorage.getItem("vanishedRamGb") || 3)
     });
 
     if (!result.success) {
@@ -638,9 +652,35 @@ function showVersions() {
   document.getElementById("launch-panel").scrollIntoView({behavior:"smooth"});
 }
 
+function setActiveNav(activeId) {
+  ["homeNav", "accountsNav", "versionsNav", "settingsNav"].forEach(id => {
+    document.getElementById(id).classList.toggle("active", id === activeId);
+  });
+}
+
+function showHome() {
+  setActiveNav("homeNav");
+  document.getElementById("settings-panel").style.display = "none";
+  document.getElementById("launch-panel").style.display = "block";
+  document.querySelector(".hero").style.display = "block";
+  document.querySelector(".stats").style.display = "grid";
+}
+
 function showSettings() {
-  document.getElementById("message").textContent =
-    "More settings coming soon!";
+  setActiveNav("settingsNav");
+  document.getElementById("settings-panel").style.display = "block";
+  document.getElementById("launch-panel").style.display = "none";
+  document.querySelector(".hero").style.display = "none";
+  document.querySelector(".stats").style.display = "none";
+  document.getElementById("settings-panel").scrollIntoView({behavior:"smooth"});
+}
+
+function saveSettings() {
+  const value = Number(document.getElementById("ramAllocation").value);
+  if (![2, 3, 4].includes(value)) return;
+  localStorage.setItem("vanishedRamGb", String(value));
+  document.getElementById("settingsMessage").textContent =
+    "Saved! Minecraft will use up to " + value + " GB RAM next time you launch.";
 }
 
 async function loadMinecraftVersions() {
@@ -684,6 +724,8 @@ async function loadMinecraftVersions() {
 }
 
 updateAccount();
+const savedRam = Number(localStorage.getItem("vanishedRamGb") || 3);
+document.getElementById("ramAllocation").value = [2, 3, 4].includes(savedRam) ? String(savedRam) : "3";
 window.addEventListener("DOMContentLoaded", () => {
   loadMinecraftVersions();
   restoreMicrosoftAccountStatus();
