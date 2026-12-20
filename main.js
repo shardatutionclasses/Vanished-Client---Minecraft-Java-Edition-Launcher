@@ -409,6 +409,54 @@ ipcMain.handle("save-local-account", async (event, username) => {
   return { success: true, username };
 });
 
+// Apply a small set of supported Minecraft video options before launch.
+async function applyPerformancePreset(gameRoot, requestedPreset) {
+  const presets = {
+    fps: {
+      graphics: "fast", renderDistance: "8", simulationDistance: "5",
+      entityDistanceScaling: "0.5", particles: "2", clouds: "fast",
+      biomeBlendRadius: "0", mipmapLevels: "0", entityShadows: "false",
+      ao: "0", enableVsync: "false", maxFps: "260"
+    },
+    balanced: {
+      graphics: "fancy", renderDistance: "12", simulationDistance: "8",
+      entityDistanceScaling: "0.75", particles: "1", clouds: "fast",
+      biomeBlendRadius: "2", mipmapLevels: "2", entityShadows: "true",
+      ao: "1", enableVsync: "false", maxFps: "165"
+    },
+    quality: {
+      graphics: "fancy", renderDistance: "16", simulationDistance: "12",
+      entityDistanceScaling: "1.0", particles: "0", clouds: "fancy",
+      biomeBlendRadius: "5", mipmapLevels: "4", entityShadows: "true",
+      ao: "2", enableVsync: "true", maxFps: "260"
+    }
+  };
+  const preset = presets[requestedPreset] || presets.fps;
+  const optionsPath = path.join(gameRoot, "options.txt");
+  let existing = "";
+  try {
+    existing = await fs.readFile(optionsPath, "utf8");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+
+  const lines = existing.split(/\r?\n/).filter(Boolean);
+  const updatedKeys = new Set();
+  const output = lines.map(line => {
+    const separator = line.indexOf(":");
+    if (separator < 0) return line;
+    const key = line.slice(0, separator);
+    if (!Object.prototype.hasOwnProperty.call(preset, key)) return line;
+    updatedKeys.add(key);
+    return key + ":" + preset[key];
+  });
+  for (const [key, value] of Object.entries(preset)) {
+    if (!updatedKeys.has(key)) output.push(key + ":" + value);
+  }
+  await fs.mkdir(gameRoot, { recursive: true });
+  await fs.writeFile(optionsPath, output.join("\n") + "\n", "utf8");
+}
+
 ipcMain.handle("launch-minecraft", async (event, data) => {
   try {
     if (minecraftSession?.msalAccount) {
@@ -466,6 +514,11 @@ ipcMain.handle("launch-minecraft", async (event, data) => {
 
     const javaPath = await resolveJavaRuntime(version, event);
 
+    const gameRoot = path.join(app.getPath("userData"), "minecraft");
+    const fpsPreset = ["fps", "balanced", "quality"].includes(data?.fpsPreset)
+      ? data.fpsPreset : "fps";
+    await applyPerformancePreset(gameRoot, fpsPreset);
+
     const options = {
       javaPath,
       authorization: useMicrosoftAccount
@@ -489,7 +542,7 @@ ipcMain.handle("launch-minecraft", async (event, data) => {
             user_properties: "{}",
             meta: { type: "mojang" }
           },
-      root: path.join(app.getPath("userData"), "minecraft"),
+      root: gameRoot,
       version: {
         number: version,
         type: "release"
