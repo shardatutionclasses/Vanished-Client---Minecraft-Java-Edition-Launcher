@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, safeStorage } = require("electron");
+const { app, BrowserWindow, ipcMain, safeStorage, dialog } = require("electron");
 const path = require("path");
 const fs = require("fs/promises");
 const crypto = require("crypto");
@@ -587,6 +587,57 @@ async function applyPerformancePreset(gameRoot, requestedPreset) {
   await fs.mkdir(gameRoot, { recursive: true });
   await fs.writeFile(optionsPath, output.join("\n") + "\n", "utf8");
 }
+
+
+function getCustomModsDirectory(data) {
+  const version = String(data?.version || "");
+  const modpack = String(data?.modpack || "");
+  if (!/^\\d+\\.\\d+(?:\\.\\d+)?$/.test(version)) throw new Error("Select a valid Minecraft version.");
+  if (!["fabric-fps", "pvp-fabric"].includes(modpack)) throw new Error("Choose a Fabric modpack.");
+  const prefix = modpack === "pvp-fabric" ? "pvp-fabric-" : "fabric-";
+  return path.join(app.getPath("userData"), "minecraft", "instances", prefix + version, "mods");
+}
+
+ipcMain.handle("list-custom-mods", async (_event, data) => {
+  try {
+    const directory = getCustomModsDirectory(data);
+    await fs.mkdir(directory, { recursive: true });
+    const mods = (await fs.readdir(directory)).filter(name => name.toLowerCase().endsWith(".jar")).sort();
+    return { success: true, mods };
+  } catch (error) { return { success: false, error: error.message }; }
+});
+
+ipcMain.handle("add-custom-mod", async (event, data) => {
+  try {
+    const directory = getCustomModsDirectory(data);
+    const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
+      title: "Select Fabric mod (.jar)", properties: ["openFile"],
+      filters: [{ name: "Minecraft mods", extensions: ["jar"] }]
+    });
+    if (result.canceled || !result.filePaths[0]) return { success: false, cancelled: true };
+    const source = result.filePaths[0];
+    const filename = path.basename(source);
+    if (path.extname(filename).toLowerCase() !== ".jar") throw new Error("Only .jar mod files are allowed.");
+    await fs.mkdir(directory, { recursive: true });
+    const destination = path.join(directory, filename);
+    try { await fs.access(destination); throw new Error("A mod with this filename already exists."); }
+    catch (error) { if (error.code !== "ENOENT") throw error; }
+    await fs.copyFile(source, destination, fs.constants.COPYFILE_EXCL);
+    return { success: true, filename };
+  } catch (error) { return { success: false, error: error.message }; }
+});
+
+ipcMain.handle("remove-custom-mod", async (_event, data) => {
+  try {
+    const directory = getCustomModsDirectory(data);
+    const filename = String(data?.filename || "");
+    if (!filename || path.basename(filename) !== filename || path.extname(filename).toLowerCase() !== ".jar") {
+      throw new Error("Invalid mod filename.");
+    }
+    await fs.unlink(path.join(directory, filename));
+    return { success: true };
+  } catch (error) { return { success: false, error: error.message }; }
+});
 
 ipcMain.handle("launch-minecraft", async (event, data) => {
   try {
