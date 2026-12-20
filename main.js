@@ -484,9 +484,11 @@ async function installFabricFpsModpack(gameRoot, minecraftVersion, javaPath, eve
     const marker = JSON.parse(await fs.readFile(markerPath, "utf8"));
     const sodiumName = (marker.files || []).find(name => name.toLowerCase().startsWith("sodium") && name.toLowerCase().endsWith(".jar"));
     const offlineSkinsName = (marker.files || []).find(name => name.toLowerCase().startsWith("offlineskins") && name.toLowerCase().endsWith(".jar"));
-    if (marker.minecraftVersion === minecraftVersion && sodiumName && offlineSkinsName) {
+    const clickGuiName = (marker.files || []).find(name => name.toLowerCase().startsWith("vanished-clickgui-") && name.toLowerCase().endsWith(".jar"));
+    if (marker.minecraftVersion === minecraftVersion && sodiumName && offlineSkinsName && (minecraftVersion !== "26.4.1" || clickGuiName)) {
       await fs.access(path.join(modsDirectory, sodiumName));
       await fs.access(path.join(modsDirectory, offlineSkinsName));
+      if (minecraftVersion === "26.4.1") await fs.access(path.join(modsDirectory, clickGuiName));
       status(modpackType === "pvp-fabric" ? "Fabric PvP Modpack is ready." : "Fabric FPS Modpack is ready.");
       return { versionId: fabricId, installed: marker.installed || [], skipped: marker.skipped || [] };
     }
@@ -528,6 +530,19 @@ async function installFabricFpsModpack(gameRoot, minecraftVersion, javaPath, eve
       console.warn("[Vanished Modpack] Skipped " + slug + ":", error.message);
       skipped.push(slug);
     }
+  }
+
+  if (minecraftVersion === "26.4.1") {
+    const clickGuiFile = "vanished-clickgui-1.0.0.jar";
+    const clickGuiPath = path.join(modsDirectory, clickGuiFile);
+    status("Installing Vanished in-game menu (Right Shift)...");
+    await downloadVerifiedFile(
+      "https://github.com/shardatutionclasses/Vanished-Client---Minecraft-Java-Edition-Launcher/releases/download/vanished-clickgui-26.4.1/" + clickGuiFile,
+      clickGuiPath
+    );
+    installed.push("vanished-clickgui");
+  } else {
+    skipped.push("vanished-clickgui (currently supports Minecraft 26.4.1)");
   }
 
   if (!installed.includes("sodium")) {
