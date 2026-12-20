@@ -234,6 +234,7 @@ function offlineUUID(username) {
 }
 
 ipcMain.handle("microsoft-login", async (event) => {
+  minecraftSession = null;
   try {
     event.sender.send("minecraft-launch-status", { type: "progress", message: "Connecting to Microsoft sign-in..." });
     const tokenResult = await microsoftAuth.acquireTokenByDeviceCode({
@@ -412,7 +413,8 @@ ipcMain.handle("launch-minecraft", async (event, data) => {
             user_properties: "{}",
             meta: {
               type: "msa",
-              xuid: minecraftSession.xuid
+              xuid: minecraftSession.xuid,
+              clientId: MICROSOFT_CLIENT_ID
             }
           }
         : {
