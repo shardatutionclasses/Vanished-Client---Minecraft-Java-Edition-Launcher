@@ -263,7 +263,7 @@ function offlineUUID(username) {
 }
 
 
-async function finishMinecraftAuthentication(msalAccessToken, event = null) {
+async function finishMinecraftAuthentication(msalAccessToken, event = null, msalAccount = null) {
     const xboxResponse = await fetch("https://user.auth.xboxlive.com/user/authenticate", {
       method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify({ Properties: { AuthMethod: "RPS", SiteName: "user.auth.xboxlive.com", RpsTicket: "d=" + msalAccessToken }, RelyingParty: "http://auth.xboxlive.com", TokenType: "JWT" })
@@ -311,7 +311,8 @@ async function finishMinecraftAuthentication(msalAccessToken, event = null) {
       accessToken: minecraftData.access_token,
       uuid: profile.id,
       username: profile.name,
-      xuid: xstsData.DisplayClaims?.xui?.[0]?.xid || ""
+      xuid: xstsData.DisplayClaims?.xui?.[0]?.xid || "",
+      msalAccount
     };
 
   if (event?.sender && !event.sender.isDestroyed()) {
@@ -334,7 +335,7 @@ ipcMain.handle("microsoft-login", async (event) => {
       }
     });
 
-    return await finishMinecraftAuthentication(tokenResult.accessToken, event);
+    return await finishMinecraftAuthentication(tokenResult.accessToken, event, tokenResult.account);
   } catch (error) {
     console.error("[Microsoft Login Failed]", error);
     return { success: false, error: error.message || "Microsoft sign-in failed." };
@@ -410,6 +411,13 @@ ipcMain.handle("save-local-account", async (event, username) => {
 
 ipcMain.handle("launch-minecraft", async (event, data) => {
   try {
+    if (minecraftSession?.msalAccount) {
+      const refreshed = await microsoftAuth.acquireTokenSilent({
+        account: minecraftSession.msalAccount,
+        scopes: ["XboxLive.signin", "offline_access"]
+      });
+      await finishMinecraftAuthentication(refreshed.accessToken, event, refreshed.account);
+    }
     const localUsername = String(data?.username || "").trim();
     const version = String(data?.version || "").trim();
     const useMicrosoftAccount = Boolean(minecraftSession);
@@ -524,7 +532,7 @@ app.whenReady().then(async () => {
         account: accounts[0],
         scopes: ["XboxLive.signin", "offline_access"]
       });
-      await finishMinecraftAuthentication(tokenResult.accessToken);
+      await finishMinecraftAuthentication(tokenResult.accessToken, null, tokenResult.account);
     } catch (error) {
       console.warn("[Microsoft Session Restore] Sign-in required again:", error.message);
       minecraftSession = null;
