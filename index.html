@@ -502,10 +502,14 @@ button {
       <option value="classic">Classic (Steve – 4px arms)</option>
       <option value="slim">Slim (Alex – 3px arms)</option>
     </select>
-    <button class="primary" onclick="applySelectedSkin()">APPLY SKIN TO ACCOUNT</button>
-    <button class="secondary" onclick="resetMinecraftSkin()">RESET TO DEFAULT SKIN</button>
+    <button class="primary" onclick="applySelectedSkin()">APPLY SKIN TO MICROSOFT ACCOUNT</button>
+    <button class="secondary" onclick="resetMinecraftSkin()">RESET MICROSOFT ACCOUNT SKIN</button>
+    <p class="account-info" style="margin-top:18px;color:#c084fc;font-weight:bold;">LOCAL ACCOUNT SKIN — ONLY VISIBLE ON THIS PC</p>
+    <p class="account-info">Save the selected PNG for your offline username. Vanished Client adds the client-side OfflineSkins mod to its Fabric FPS and PvP instances. Other players will not see this local skin.</p>
+    <button class="primary" onclick="applySelectedLocalSkin()">SAVE SKIN FOR LOCAL ACCOUNT</button>
+    <p id="localSkinMessage" class="account-info"></p>
     <p id="skinMessage" class="account-info"></p>
-    <p class="account-info" style="color:#d6a86c;">Requires a signed-in Microsoft account that owns Minecraft Java. Local/offline usernames cannot upload account skins.</p>
+    <p class="account-info" style="color:#d6a86c;">Microsoft skin upload requires a signed-in account that owns Minecraft Java. Local skin requires a saved local username and a Fabric FPS or Fabric PvP modpack when launching.</p>
   </section>
 
   <section class="panel" id="launch-panel">
@@ -522,7 +526,7 @@ button {
       <option value="fabric-fps">Fabric FPS Boost Modpack</option>
       <option value="pvp-fabric">Fabric PvP Modpack — Keystrokes + CPS</option>
     </select>
-    <p class="account-info">FPS Boost installs compatible performance mods. PvP Modpack adds a Keystrokes + CPS HUD and Mod Menu. Each modpack uses a separate game instance. First launch needs an internet connection.</p>
+    <p class="account-info">FPS Boost installs compatible performance mods and OfflineSkins for local skins. PvP Modpack adds a Keystrokes + CPS HUD, Mod Menu and OfflineSkins. Local skins work only in these Fabric instances and are visible only on this PC. Each modpack uses a separate game instance. First launch needs an internet connection.</p>
 
     <label>Local Account Username</label>
     <input id="username"
@@ -764,6 +768,31 @@ async function applySelectedSkin() {
   });
   document.getElementById("skinMessage").textContent = result.success
     ? "Skin successfully applied to " + result.username + "!"
+    : result.error;
+}
+
+async function applySelectedLocalSkin() {
+  const localMessage = document.getElementById("localSkinMessage");
+  if (!selectedSkinData?.base64) {
+    localMessage.textContent = "Choose a skin PNG first.";
+    return;
+  }
+  if (!selectedAccount) {
+    localMessage.textContent = "Save a local username on the Home page first.";
+    return;
+  }
+  const version = document.getElementById("version").value;
+  if (!version) {
+    localMessage.textContent = "Choose a Minecraft version on the Home page first.";
+    return;
+  }
+  const result = await window.vanished.saveLocalSkin({
+    username: selectedAccount,
+    version,
+    base64: selectedSkinData.base64
+  });
+  localMessage.textContent = result.success
+    ? "Local skin saved for " + result.username + ". Now launch this version with Fabric FPS or Fabric PvP. OfflineSkins will be installed automatically."
     : result.error;
 }
 
