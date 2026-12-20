@@ -16,6 +16,10 @@ contextBridge.exposeInMainWorld("vanished", {
 
   signOut: () => ipcRenderer.invoke("sign-out"),
 
+  listCustomMods: (data) => ipcRenderer.invoke("list-custom-mods", data),
+  addCustomMod: (data) => ipcRenderer.invoke("add-custom-mod", data),
+  removeCustomMod: (data) => ipcRenderer.invoke("remove-custom-mod", data),
+
   onMicrosoftDeviceCode: (callback) => {
     const listener = (_event, details) => callback(details);
     ipcRenderer.on("microsoft-device-code", listener);
