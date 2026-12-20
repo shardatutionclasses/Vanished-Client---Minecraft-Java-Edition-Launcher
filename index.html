@@ -465,6 +465,10 @@ button {
     <button class="secondary" onclick="microsoftLogin()">
       SIGN IN WITH MICROSOFT
     </button>
+    <button class="secondary" onclick="signOut()" id="signOutButton" style="display:none;">
+      SIGN OUT OF MICROSOFT
+    </button>
+    <p class="account-info" id="microsoftAccountStatus">Microsoft account: Not signed in.</p>
 
     <button class="primary play" onclick="launchGame()">
       ▶ &nbsp; PLAY MINECRAFT
@@ -530,9 +534,9 @@ async function microsoftLogin() {
   try {
     const result = await window.vanished.microsoftLogin();
     if (!result.success) throw new Error(result.error);
-    selectedAccount = result.username;
-    localStorage.setItem("vanishedUsername", result.username);
-    updateAccount();
+    document.getElementById("microsoftAccountStatus").textContent =
+      "Microsoft account: " + result.username;
+    document.getElementById("signOutButton").style.display = "inline-block";
     message.textContent = "Microsoft account verified: " + result.username;
   } catch (error) {
     message.textContent = "Microsoft sign-in failed: " + error.message;
@@ -552,6 +556,20 @@ window.vanished.onMicrosoftDeviceCode(details => {
     message.appendChild(link);
   }
 });
+
+async function signOut() {
+  try {
+    const result = await window.vanished.signOut();
+    if (!result.success) throw new Error(result.error || "Sign out failed.");
+    document.getElementById("microsoftAccountStatus").textContent =
+      "Microsoft account: Not signed in.";
+    document.getElementById("signOutButton").style.display = "none";
+    document.getElementById("message").textContent =
+      "Signed out. You can still use your local account on offline-mode servers.";
+  } catch (error) {
+    document.getElementById("message").textContent = error.message;
+  }
+}
 
 async function launchGame() {
   const message = document.getElementById("message");
