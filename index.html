@@ -195,12 +195,9 @@ button {
     <h2>Launch Minecraft</h2>
 
     <label>Minecraft Version</label>
-    <select id="version">
-      <option value="1.21.11">Minecraft 1.21.11</option>
-      <option value="1.21.8">Minecraft 1.21.8</option>
-      <option value="1.20.1">Minecraft 1.20.1</option>
-      <option value="1.8.9">Minecraft 1.8.9</option>
-    </select>
+   <select id="version">
+  <option value="">Loading Minecraft versions...</option>
+</select>
 
     <label>Local Account Username</label>
     <input id="username"
@@ -298,6 +295,39 @@ function showSettings() {
 
 updateAccount();
 </script>
+<script>
+async function loadMinecraftVersions() {
+  const dropdown = document.getElementById("version");
 
+  dropdown.innerHTML = '<option value="">Loading versions...</option>';
+
+  try {
+    const result = await window.vanished.getMinecraftVersions();
+
+    if (!result.success) {
+      throw new Error(result.error);
+    }
+
+    dropdown.innerHTML = "";
+
+    result.versions.forEach(version => {
+      const option = document.createElement("option");
+      option.value = version.id;
+      option.textContent = "Minecraft " + version.id;
+      dropdown.appendChild(option);
+    });
+
+    if (dropdown.options.length > 0) {
+      dropdown.selectedIndex = 0;
+    }
+
+  } catch (error) {
+    dropdown.innerHTML = '<option value="">Could not load versions</option>';
+    console.error(error);
+  }
+}
+
+window.addEventListener("DOMContentLoaded", loadMinecraftVersions);
+</script>
 </body>
 </html>
