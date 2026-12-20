@@ -9,11 +9,6 @@ public final class VanishedClickGuiScreen extends Screen {
     private static final int PURPLE = 0xFF9B5CFF;
     private static final int PANEL = 0xF0181024;
     private static final int MUTED = 0xFFB9A9C9;
-
-    private boolean pvpHud = true;
-    private boolean fpsBoost = true;
-    private boolean crosshair = true;
-    private boolean cpsCounter = true;
     private String activeTab = "COMBAT";
 
     public VanishedClickGuiScreen() {
@@ -27,33 +22,37 @@ public final class VanishedClickGuiScreen extends Screen {
         int top = this.height / 2 - 130;
 
         addRenderableWidget(Button.builder(Component.literal("COMBAT"), b -> {
-            activeTab = "COMBAT";
+            activeTab = "COMBAT"; rebuildWidgets();
         }).bounds(left + 18, top + 54, 92, 22).build());
         addRenderableWidget(Button.builder(Component.literal("VISUALS"), b -> {
-            activeTab = "VISUALS";
+            activeTab = "VISUALS"; rebuildWidgets();
         }).bounds(left + 116, top + 54, 92, 22).build());
-        addRenderableWidget(Button.builder(Component.literal("PERFORMANCE"), b -> {
-            activeTab = "PERFORMANCE";
+        addRenderableWidget(Button.builder(Component.literal("PLAYER"), b -> {
+            activeTab = "PLAYER"; rebuildWidgets();
         }).bounds(left + 214, top + 54, 132, 22).build());
 
-        addRenderableWidget(Button.builder(toggle("PvP HUD", pvpHud), b -> {
-            pvpHud = !pvpHud; rebuildWidgets();
-        }).bounds(left + 26, top + 104, 330, 28).build());
-        addRenderableWidget(Button.builder(toggle("CPS Counter", cpsCounter), b -> {
-            cpsCounter = !cpsCounter; rebuildWidgets();
-        }).bounds(left + 26, top + 140, 330, 28).build());
-        addRenderableWidget(Button.builder(toggle("Custom Crosshair", crosshair), b -> {
-            crosshair = !crosshair; rebuildWidgets();
-        }).bounds(left + 26, top + 176, 330, 28).build());
-        addRenderableWidget(Button.builder(toggle("FPS Boost Profile", fpsBoost), b -> {
-            fpsBoost = !fpsBoost; rebuildWidgets();
-        }).bounds(left + 26, top + 212, 330, 28).build());
+        if (activeTab.equals("COMBAT")) {
+            addRenderableWidget(moduleButton("PvP HUD", ClientFeatures.pvpHud, () -> ClientFeatures.pvpHud = !ClientFeatures.pvpHud)
+                .bounds(left + 26, top + 104, 330, 30).build());
+            addRenderableWidget(moduleButton("CPS Counter", ClientFeatures.cpsCounter, () -> ClientFeatures.cpsCounter = !ClientFeatures.cpsCounter)
+                .bounds(left + 26, top + 144, 330, 30).build());
+        } else if (activeTab.equals("VISUALS")) {
+            addRenderableWidget(moduleButton("Custom Crosshair", ClientFeatures.crosshair, () -> ClientFeatures.crosshair = !ClientFeatures.crosshair)
+                .bounds(left + 26, top + 104, 330, 30).build());
+        } else {
+            addRenderableWidget(moduleButton("Armor HUD", ClientFeatures.armorHud, () -> ClientFeatures.armorHud = !ClientFeatures.armorHud)
+                .bounds(left + 26, top + 104, 330, 30).build());
+        }
+
         addRenderableWidget(Button.builder(Component.literal("CLOSE  •  RIGHT SHIFT"), b -> onClose())
             .bounds(center - 90, top + 260, 180, 24).build());
     }
 
-    private Component toggle(String name, boolean enabled) {
-        return Component.literal(name + "                                      " + (enabled ? "ON" : "OFF"));
+    private Button.Builder moduleButton(String name, boolean enabled, Runnable action) {
+        return Button.builder(Component.literal(name + "                                      " + (enabled ? "ON" : "OFF")), b -> {
+            action.run();
+            rebuildWidgets();
+        });
     }
 
     @Override
@@ -68,7 +67,7 @@ public final class VanishedClickGuiScreen extends Screen {
         graphics.text(font, "CLICK GUI  /  RIGHT SHIFT", left + 20, top + 34, MUTED, false);
         graphics.text(font, activeTab + " MODULES", left + 24, top + 88, PURPLE, false);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        String footer = "Client-side menu - No server installation required";
+        String footer = "Client-side modules - No server installation required";
         graphics.text(font, footer, center - font.width(footer) / 2, top + 287, MUTED, false);
     }
 
