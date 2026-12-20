@@ -496,7 +496,11 @@ ipcMain.handle("launch-minecraft", async (event, data) => {
       },
       memory: {
         min: "1G",
-        max: "3G"
+        max: (() => {
+          const requested = Number(data?.memoryGb);
+          const safeGb = Number.isInteger(requested) ? Math.min(4, Math.max(2, requested)) : 3;
+          return safeGb + "G";
+        })()
       }
     };
 
