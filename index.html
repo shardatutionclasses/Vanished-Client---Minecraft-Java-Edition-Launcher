@@ -571,6 +571,20 @@ async function signOut() {
   }
 }
 
+async function restoreMicrosoftAccountStatus() {
+  try {
+    const status = await window.vanished.getMicrosoftAccountStatus();
+    if (status.signedIn) {
+      document.getElementById("microsoftAccountStatus").textContent =
+        "Microsoft account: " + status.username + " (saved securely)";
+      document.getElementById("signOutButton").style.display = "inline-block";
+      document.getElementById("accountStatus").textContent = status.username;
+    }
+  } catch (error) {
+    console.warn("Could not restore Microsoft account status:", error);
+  }
+}
+
 async function launchGame() {
   const message = document.getElementById("message");
   const version = document.getElementById("version").value;
@@ -669,7 +683,10 @@ async function loadMinecraftVersions() {
 }
 
 updateAccount();
-window.addEventListener("DOMContentLoaded", loadMinecraftVersions);
+window.addEventListener("DOMContentLoaded", () => {
+  loadMinecraftVersions();
+  restoreMicrosoftAccountStatus();
+});
 </script>
 
 </body>
