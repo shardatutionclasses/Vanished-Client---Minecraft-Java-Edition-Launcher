@@ -1,3 +1,4 @@
+
 {
   "name": "vanished-client",
   "version": "1.0.0",
@@ -6,6 +7,9 @@
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --publish never"
+  },
+  "dependencies": {
+    "minecraft-launcher-core": "^3.18.2"
   },
   "devDependencies": {
     "electron": "^38.0.0",
