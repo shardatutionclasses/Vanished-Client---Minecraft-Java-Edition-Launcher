@@ -383,6 +383,7 @@ button {
     <button id="versionsNav" onclick="showVersions()">▣ &nbsp; Versions</button>
     <button id="settingsNav" onclick="showSettings()">⚙ &nbsp; Settings</button>
     <button id="modsNav" onclick="showMods()">▤ &nbsp; Mods</button>
+    <button id="skinNav" onclick="showSkinManager()">✦ &nbsp; Skins</button>
   </div>
 
   <div class="sidebar-bottom">
@@ -481,6 +482,30 @@ button {
     <button class="secondary" onclick="refreshCustomMods()">REFRESH MOD LIST</button>
     <div id="customModsList" class="account-info">Choose a version to view installed mods.</div>
     <p id="modsMessage" class="account-info"></p>
+  </section>
+
+  <section class="panel" id="skin-panel" style="display:none;">
+    <h2>Skin Manager</h2>
+    <p class="account-info">Upload a Minecraft Java skin to your signed-in Microsoft account. PNG only, 64×64 or 64×32 pixels, maximum 2 MB.</p>
+    <div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;margin:20px 0;">
+      <div style="width:180px;height:180px;background:#0d0915;border:1px solid #49345f;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+        <img id="skinPreview" alt="Selected Minecraft skin preview" style="max-width:100%;max-height:100%;image-rendering:pixelated;display:none;">
+        <span id="skinPreviewPlaceholder" class="account-info">No skin selected</span>
+      </div>
+      <div style="flex:1;min-width:220px;">
+        <p id="skinFilename" class="account-info">Choose a skin PNG to preview it.</p>
+        <button class="primary" onclick="chooseSkinFile()">CHOOSE SKIN PNG</button>
+      </div>
+    </div>
+    <label for="skinVariant">Skin model</label>
+    <select id="skinVariant">
+      <option value="classic">Classic (Steve – 4px arms)</option>
+      <option value="slim">Slim (Alex – 3px arms)</option>
+    </select>
+    <button class="primary" onclick="applySelectedSkin()">APPLY SKIN TO ACCOUNT</button>
+    <button class="secondary" onclick="resetMinecraftSkin()">RESET TO DEFAULT SKIN</button>
+    <p id="skinMessage" class="account-info"></p>
+    <p class="account-info" style="color:#d6a86c;">Requires a signed-in Microsoft account that owns Minecraft Java. Local/offline usernames cannot upload account skins.</p>
   </section>
 
   <section class="panel" id="launch-panel">
@@ -704,8 +729,53 @@ function setActiveNav(activeId) {
   });
 }
 
+let selectedSkinData = null;
+
+function showSkinManager() {
+  setActiveNav("skinNav");
+  hideMainPanels();
+  document.getElementById("skin-panel").style.display = "block";
+  document.getElementById("skin-panel").scrollIntoView({behavior:"smooth"});
+}
+
+async function chooseSkinFile() {
+  const result = await window.vanished.chooseSkinFile();
+  if (!result.success) {
+    document.getElementById("skinMessage").textContent = result.cancelled ? "No file selected." : result.error;
+    return;
+  }
+  selectedSkinData = result;
+  const preview = document.getElementById("skinPreview");
+  preview.src = result.dataUrl;
+  preview.style.display = "block";
+  document.getElementById("skinPreviewPlaceholder").style.display = "none";
+  document.getElementById("skinFilename").textContent = result.filename + " • " + result.width + "×" + result.height;
+  document.getElementById("skinMessage").textContent = "Skin ready. Choose the correct arm model, then apply.";
+}
+
+async function applySelectedSkin() {
+  if (!selectedSkinData?.base64) {
+    document.getElementById("skinMessage").textContent = "Choose a skin PNG first.";
+    return;
+  }
+  const result = await window.vanished.applyMinecraftSkin({
+    base64: selectedSkinData.base64,
+    variant: document.getElementById("skinVariant").value
+  });
+  document.getElementById("skinMessage").textContent = result.success
+    ? "Skin successfully applied to " + result.username + "!"
+    : result.error;
+}
+
+async function resetMinecraftSkin() {
+  const result = await window.vanished.resetMinecraftSkin();
+  document.getElementById("skinMessage").textContent = result.success
+    ? "Minecraft skin reset to the account default."
+    : result.error;
+}
+
 function hideMainPanels() {
-  ["settings-panel", "launch-panel", "mods-panel"].forEach(id => {
+  ["settings-panel", "launch-panel", "mods-panel", "skin-panel"].forEach(id => {
     const panel = document.getElementById(id);
     if (panel) panel.style.display = "none";
   });
