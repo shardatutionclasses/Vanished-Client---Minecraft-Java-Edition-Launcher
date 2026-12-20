@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld("vanished", {
   launchMinecraft: (data) =>
     ipcRenderer.invoke("launch-minecraft", data),
 
-  microsoftLogin: () => ipcRenderer.invoke("microsoft-login"),
+  microsoftLogin: () => ipcRenderer.invoke("microsoft-login"),\n\n  signOut: () => ipcRenderer.invoke("sign-out"),
 
   onMicrosoftDeviceCode: (callback) => {
     const listener = (_event, details) => callback(details);
