@@ -304,6 +304,11 @@ ipcMain.handle("microsoft-login", async (event) => {
   }
 });
 
+ipcMain.handle("sign-out", async () => {
+  minecraftSession = null;
+  return { success: true };
+});
+
 ipcMain.handle("get-minecraft-versions", async () => {
   try {
     const response = await fetch(
