@@ -65,7 +65,19 @@ ipcMain.handle("get-minecraft-versions", async () => {
 app.whenReady().then(() => {
   createWindow();
 });
+ipcMain.handle("save-local-account", async (event, username) => {
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) {
+    return {
+      success: false,
+      error: "Username must be 3-16 characters (letters, numbers, underscore)."
+    };
+  }
 
+  return {
+    success: true,
+    username
+  };
+});
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
