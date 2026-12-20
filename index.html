@@ -524,10 +524,34 @@ async function saveAccount() {
   }
 }
 
-function microsoftLogin() {
-  document.getElementById("message").textContent =
-    "Microsoft authentication will be connected in a later update.";
+async function microsoftLogin() {
+  const message = document.getElementById("message");
+  message.textContent = "Starting secure Microsoft sign-in...";
+  try {
+    const result = await window.vanished.microsoftLogin();
+    if (!result.success) throw new Error(result.error);
+    selectedAccount = result.username;
+    localStorage.setItem("vanishedUsername", result.username);
+    updateAccount();
+    message.textContent = "Microsoft account verified: " + result.username;
+  } catch (error) {
+    message.textContent = "Microsoft sign-in failed: " + error.message;
+  }
 }
+
+window.vanished.onMicrosoftDeviceCode(details => {
+  const message = document.getElementById("message");
+  message.textContent = details.message;
+  if (details.verificationUri) {
+    const link = document.createElement("a");
+    link.href = details.verificationUri;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = " Open Microsoft sign-in page";
+    link.style.color = "#d8b4fe";
+    message.appendChild(link);
+  }
+});
 
 async function launchGame() {
   const message = document.getElementById("message");
