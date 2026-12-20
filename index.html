@@ -633,6 +633,8 @@ async function launchGame() {
     return;
   }
 
+  const modpack = document.getElementById("modpack").value;
+  localStorage.setItem("vanishedModpack", modpack);
   message.textContent = "Preparing Minecraft " + version + "...";
 
   try {
@@ -645,7 +647,7 @@ async function launchGame() {
       version,
       memoryGb: Number(localStorage.getItem("vanishedRamGb") || 3),
       fpsPreset: localStorage.getItem("vanishedFpsPreset") || "fps",
-      modpack: localStorage.getItem("vanishedModpack") || "vanilla"
+      modpack
     });
 
     if (!result.success) {
