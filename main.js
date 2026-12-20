@@ -5,6 +5,11 @@ const crypto = require("crypto");
 const { Client } = require("minecraft-launcher-core");
 const { execFile } = require("child_process");
 const { promisify } = require("util");
+const { PublicClientApplication } = require("@azure/msal-node");
+
+const MICROSOFT_CLIENT_ID = "02adf6e5-1ade-4a30-b9fc-6d4eca5f694b";
+const microsoftAuth = new PublicClientApplication({ auth: { clientId: MICROSOFT_CLIENT_ID, authority: "https://login.microsoftonline.com/common" } });
+let minecraftSession = null;
 const execFileAsync = promisify(execFile);
 
 function createWindow() {
@@ -227,6 +232,58 @@ function offlineUUID(username) {
     hex.slice(20, 32)
   ].join("-");
 }
+
+ipcMain.handle("microsoft-login", async (event) => {
+  try {
+    event.sender.send("minecraft-launch-status", { type: "progress", message: "Connecting to Microsoft sign-in..." });
+    const tokenResult = await microsoftAuth.acquireTokenByDeviceCode({
+      scopes: ["XboxLive.signin", "offline_access"],
+      deviceCodeCallback: (deviceCode) => {
+        if (!event.sender.isDestroyed()) event.sender.send("microsoft-device-code", {
+          message: deviceCode.message, userCode: deviceCode.userCode,
+          verificationUri: deviceCode.verificationUri, expiresIn: deviceCode.expiresIn
+        });
+      }
+    });
+
+    const xboxResponse = await fetch("https://user.auth.xboxlive.com/user/authenticate", {
+      method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ Properties: { AuthMethod: "RPS", SiteName: "user.auth.xboxlive.com", RpsTicket: "d=" + tokenResult.accessToken }, RelyingParty: "http://auth.xboxlive.com", TokenType: "JWT" })
+    });
+    const xboxData = await xboxResponse.json();
+    if (!xboxResponse.ok) throw new Error(xboxData?.XErr ? "Xbox authentication error: " + xboxData.XErr : "Xbox authentication failed.");
+
+    const xstsResponse = await fetch("https://xsts.auth.xboxlive.com/xsts/authorize", {
+      method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ Properties: { SandboxId: "RETAIL", UserTokens: [xboxData.Token] }, RelyingParty: "rp://api.minecraftservices.com/", TokenType: "JWT" })
+    });
+    const xstsData = await xstsResponse.json();
+    if (!xstsResponse.ok) throw new Error(xstsData?.XErr ? "Xbox security error: " + xstsData.XErr : "Xbox security-token authentication failed.");
+
+    const userHash = xstsData.DisplayClaims?.xui?.[0]?.uhs;
+    if (!userHash || !xstsData.Token) throw new Error("Microsoft did not return a valid Xbox security token.");
+
+    const minecraftResponse = await fetch("https://api.minecraftservices.com/authentication/login_with_xbox", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identityToken: "XBL3.0 x=" + userHash + ";" + xstsData.Token })
+    });
+    const minecraftData = await minecraftResponse.json();
+    if (!minecraftResponse.ok || !minecraftData.access_token) throw new Error(minecraftData?.errorMessage || "Could not authenticate with Minecraft services.");
+
+    const profileResponse = await fetch("https://api.minecraftservices.com/minecraft/profile", {
+      headers: { Authorization: "Bearer " + minecraftData.access_token }
+    });
+    const profile = await profileResponse.json();
+    if (!profileResponse.ok || !profile.id || !profile.name) throw new Error("This Microsoft account does not have an active Minecraft Java profile.");
+
+    minecraftSession = { accessToken: minecraftData.access_token, uuid: profile.id, username: profile.name };
+    event.sender.send("minecraft-launch-status", { type: "success", message: "Signed in as " + profile.name });
+    return { success: true, username: profile.name, uuid: profile.id };
+  } catch (error) {
+    console.error("[Microsoft Login Failed]", error);
+    return { success: false, error: error.message || "Microsoft sign-in failed." };
+  }
+});
 
 ipcMain.handle("get-minecraft-versions", async () => {
   try {
