@@ -270,13 +270,31 @@ ipcMain.handle("microsoft-login", async (event) => {
     const minecraftData = await minecraftResponse.json();
     if (!minecraftResponse.ok || !minecraftData.access_token) throw new Error(minecraftData?.errorMessage || "Could not authenticate with Minecraft services.");
 
+    const entitlementResponse = await fetch("https://api.minecraftservices.com/entitlements/mcstore", {
+      headers: { Authorization: "Bearer " + minecraftData.access_token }
+    });
+    const entitlements = await entitlementResponse.json();
+    if (!entitlementResponse.ok) {
+      throw new Error("Could not verify Minecraft ownership. Please try signing in again.");
+    }
+    const ownsJava = Array.isArray(entitlements.items) &&
+      entitlements.items.some(item => ["game_minecraft", "product_minecraft"].includes(item.name));
+    if (!ownsJava) {
+      throw new Error("This Microsoft account does not show a Minecraft Java license. Check that you signed into the account that owns Minecraft Java.");
+    }
+
     const profileResponse = await fetch("https://api.minecraftservices.com/minecraft/profile", {
       headers: { Authorization: "Bearer " + minecraftData.access_token }
     });
     const profile = await profileResponse.json();
     if (!profileResponse.ok || !profile.id || !profile.name) throw new Error("This Microsoft account does not have an active Minecraft Java profile.");
 
-    minecraftSession = { accessToken: minecraftData.access_token, uuid: profile.id, username: profile.name };
+    minecraftSession = {
+      accessToken: minecraftData.access_token,
+      uuid: profile.id,
+      username: profile.name,
+      xuid: xstsData.DisplayClaims?.xui?.[0]?.xid || ""
+    };
     event.sender.send("minecraft-launch-status", { type: "success", message: "Signed in as " + profile.name });
     return { success: true, username: profile.name, uuid: profile.id };
   } catch (error) {
@@ -335,11 +353,13 @@ ipcMain.handle("save-local-account", async (event, username) => {
 
 ipcMain.handle("launch-minecraft", async (event, data) => {
   try {
-    const username = String(data?.username || "").trim();
+    const localUsername = String(data?.username || "").trim();
     const version = String(data?.version || "").trim();
+    const useMicrosoftAccount = Boolean(minecraftSession);
+    const username = useMicrosoftAccount ? minecraftSession.username : localUsername;
 
-    if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) {
-      throw new Error("Please save a valid local username first.");
+    if (!useMicrosoftAccount && !/^[A-Za-z0-9_]{3,16}$/.test(localUsername)) {
+      throw new Error("Please sign in with Microsoft or save a valid local username first.");
     }
 
     if (!/^\d+\.\d+(?:\.\d+)?$/.test(version)) {
@@ -383,14 +403,26 @@ ipcMain.handle("launch-minecraft", async (event, data) => {
 
     const options = {
       javaPath,
-      authorization: {
-        access_token: "",
-        client_token: crypto.randomUUID(),
-        uuid: offlineUUID(username),
-        name: username,
-        user_properties: "{}",
-        meta: { type: "mojang" }
-      },
+      authorization: useMicrosoftAccount
+        ? {
+            access_token: minecraftSession.accessToken,
+            client_token: crypto.randomUUID(),
+            uuid: minecraftSession.uuid,
+            name: minecraftSession.username,
+            user_properties: "{}",
+            meta: {
+              type: "msa",
+              xuid: minecraftSession.xuid
+            }
+          }
+        : {
+            access_token: "",
+            client_token: crypto.randomUUID(),
+            uuid: offlineUUID(username),
+            name: username,
+            user_properties: "{}",
+            meta: { type: "mojang" }
+          },
       root: path.join(app.getPath("userData"), "minecraft"),
       version: {
         number: version,
@@ -404,7 +436,7 @@ ipcMain.handle("launch-minecraft", async (event, data) => {
 
     event.sender.send("minecraft-launch-status", {
       type: "progress",
-      message: "Preparing Minecraft " + version + "..."
+      message: "Preparing Minecraft " + version + (useMicrosoftAccount ? " with Microsoft account..." : " with local account...")
     });
 
     await launcher.launch(options);
