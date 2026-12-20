@@ -430,7 +430,7 @@ async function downloadVerifiedFile(url, destination, expectedHashes = {}) {
   await fs.rename(temporary, destination);
 }
 
-async function installFabricFpsModpack(gameRoot, minecraftVersion, javaPath, event) {
+async function installFabricFpsModpack(gameRoot, minecraftVersion, javaPath, event, modpackType = "fabric-fps") {
   const status = message => {
     if (event?.sender && !event.sender.isDestroyed()) {
       event.sender.send("minecraft-launch-status", { type: "progress", message });
@@ -479,22 +479,24 @@ async function installFabricFpsModpack(gameRoot, minecraftVersion, javaPath, eve
 
   const modsDirectory = path.join(gameRoot, "mods");
   await fs.mkdir(modsDirectory, { recursive: true });
-  const markerPath = path.join(gameRoot, ".vanished-fabric-fps-modpack.json");
+  const markerPath = path.join(gameRoot, ".vanished-" + modpackType + "-modpack.json");
   try {
     const marker = JSON.parse(await fs.readFile(markerPath, "utf8"));
     const sodiumExists = (marker.files || []).some(name => name.toLowerCase().startsWith("sodium") && name.toLowerCase().endsWith(".jar"));
     if (marker.minecraftVersion === minecraftVersion && sodiumExists) {
       const sodiumPath = path.join(modsDirectory, marker.files.find(name => name.toLowerCase().startsWith("sodium") && name.toLowerCase().endsWith(".jar")));
       await fs.access(sodiumPath);
-      status("Fabric FPS Modpack is ready.");
+      status(modpackType === "pvp-fabric" ? "Fabric PvP Modpack is ready." : "Fabric FPS Modpack is ready.");
       return { versionId: fabricId, installed: marker.installed || [], skipped: marker.skipped || [] };
     }
   } catch {
     // Missing or outdated marker: verify and install the modpack again.
   }
 
-  status("Downloading compatible FPS mods...");
-  const projects = ["sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling", "fabric-api"];
+  status(modpackType === "pvp-fabric" ? "Downloading compatible PvP HUD and performance mods..." : "Downloading compatible FPS mods...");
+  const projects = modpackType === "pvp-fabric"
+    ? ["sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling", "fabric-api", "modmenu", "keycps"]
+    : ["sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling", "fabric-api"];
   const installed = [];
   const skipped = [];
 
@@ -534,7 +536,7 @@ async function installFabricFpsModpack(gameRoot, minecraftVersion, javaPath, eve
   await fs.writeFile(markerPath, JSON.stringify({
     minecraftVersion, fabricLoader: loaderVersion, installed, skipped, files
   }, null, 2), "utf8");
-  status("Fabric FPS Modpack ready (" + installed.length + " mods installed).");
+  status((modpackType === "pvp-fabric" ? "Fabric PvP Modpack" : "Fabric FPS Modpack") + " ready (" + installed.length + " mods installed).");
   return { versionId: fabricId, installed, skipped };
 }
 
@@ -642,16 +644,16 @@ ipcMain.handle("launch-minecraft", async (event, data) => {
     });
 
     const javaPath = await resolveJavaRuntime(version, event);
-    const selectedModpack = data?.modpack === "fabric-fps" ? "fabric-fps" : "vanilla";
-    const gameRoot = selectedModpack === "fabric-fps"
-      ? path.join(app.getPath("userData"), "minecraft", "instances", "fabric-" + version)
+    const selectedModpack = ["fabric-fps", "pvp-fabric"].includes(data?.modpack) ? data.modpack : "vanilla";
+    const gameRoot = selectedModpack !== "vanilla"
+      ? path.join(app.getPath("userData"), "minecraft", "instances", (selectedModpack === "pvp-fabric" ? "pvp-fabric-" : "fabric-") + version)
       : path.join(app.getPath("userData"), "minecraft");
     const fpsPreset = ["fps", "balanced", "quality"].includes(data?.fpsPreset)
       ? data.fpsPreset : "fps";
 
     let launchVersion = { number: version, type: "release" };
-    if (selectedModpack === "fabric-fps") {
-      const fabricResult = await installFabricFpsModpack(gameRoot, version, javaPath, event);
+    if (selectedModpack !== "vanilla") {
+      const fabricResult = await installFabricFpsModpack(gameRoot, version, javaPath, event, selectedModpack);
       launchVersion = { number: version, type: "release", custom: fabricResult.versionId };
     }
     await applyPerformancePreset(gameRoot, fpsPreset);
