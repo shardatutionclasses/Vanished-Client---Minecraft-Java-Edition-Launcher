@@ -525,17 +525,44 @@ function microsoftLogin() {
     "Microsoft authentication will be connected in a later update.";
 }
 
-function launchGame() {
+async function launchGame() {
+  const message = document.getElementById("message");
+  const version = document.getElementById("version").value;
+
   if (!selectedAccount) {
-    document.getElementById("message").textContent =
-      "Please save a local account first.";
+    message.textContent = "Please save a local account first.";
     return;
   }
 
-  document.getElementById("message").textContent =
-    "Profile ready: " + selectedAccount +
-    ". Minecraft launch engine is not connected yet.";
+  if (!version) {
+    message.textContent = "Please select a Minecraft version first.";
+    return;
+  }
+
+  message.textContent = "Preparing Minecraft " + version + "...";
+
+  try {
+    const result = await window.vanished.launchMinecraft({
+      username: selectedAccount,
+      version
+    });
+
+    if (!result.success) {
+      throw new Error(result.error);
+    }
+
+    message.textContent = result.message;
+  } catch (error) {
+    message.textContent = "Launch failed: " + error.message;
+  }
 }
+
+window.vanished.onMinecraftLaunchStatus(status => {
+  const message = document.getElementById("message");
+  if (status && status.message) {
+    message.textContent = status.message;
+  }
+});
 
 function showAccounts() {
   document.getElementById("message").textContent =
