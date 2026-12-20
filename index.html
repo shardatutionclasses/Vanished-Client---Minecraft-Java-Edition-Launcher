@@ -474,6 +474,13 @@ button {
       <option value="">Loading Minecraft versions...</option>
     </select>
 
+    <label for="modpack">Modpack</label>
+    <select id="modpack">
+      <option value="vanilla" selected>Vanilla Minecraft</option>
+      <option value="fabric-fps">Fabric FPS Boost Modpack</option>
+    </select>
+    <p class="account-info">Fabric FPS Boost installs a separate game instance with compatible Sodium, Lithium, FerriteCore and other performance mods when available. First launch needs an internet connection.</p>
+
     <label>Local Account Username</label>
     <input id="username"
       type="text"
@@ -637,7 +644,8 @@ async function launchGame() {
       username: selectedAccount || "",
       version,
       memoryGb: Number(localStorage.getItem("vanishedRamGb") || 3),
-      fpsPreset: localStorage.getItem("vanishedFpsPreset") || "fps"
+      fpsPreset: localStorage.getItem("vanishedFpsPreset") || "fps",
+      modpack: localStorage.getItem("vanishedModpack") || "vanilla"
     });
 
     if (!result.success) {
@@ -699,6 +707,7 @@ function saveSettings() {
   const preset = document.getElementById("fpsPreset").value;
   localStorage.setItem("vanishedRamGb", String(value));
   localStorage.setItem("vanishedFpsPreset", preset);
+  localStorage.setItem("vanishedModpack", document.getElementById("modpack").value);
   document.getElementById("settingsMessage").textContent =
     "Saved! " + value + " GB RAM and " + document.getElementById("fpsPreset").selectedOptions[0].textContent + " will apply next launch.";
 }
@@ -747,6 +756,7 @@ updateAccount();
 const savedRam = Number(localStorage.getItem("vanishedRamGb") || 3);
 document.getElementById("ramAllocation").value = Number.isInteger(savedRam) && savedRam >= 2 && savedRam <= 12 ? String(savedRam) : "3";
 document.getElementById("fpsPreset").value = ["fps", "balanced", "quality"].includes(localStorage.getItem("vanishedFpsPreset")) ? localStorage.getItem("vanishedFpsPreset") : "fps";
+document.getElementById("modpack").value = localStorage.getItem("vanishedModpack") === "fabric-fps" ? "fabric-fps" : "vanilla";
 window.addEventListener("DOMContentLoaded", () => {
   loadMinecraftVersions();
   restoreMicrosoftAccountStatus();
