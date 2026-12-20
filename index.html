@@ -537,6 +537,7 @@ async function microsoftLogin() {
     document.getElementById("microsoftAccountStatus").textContent =
       "Microsoft account: " + result.username;
     document.getElementById("signOutButton").style.display = "inline-block";
+    document.getElementById("accountStatus").textContent = result.username;
     message.textContent = "Microsoft account verified: " + result.username;
   } catch (error) {
     message.textContent = "Microsoft sign-in failed: " + error.message;
@@ -564,6 +565,7 @@ async function signOut() {
     document.getElementById("microsoftAccountStatus").textContent =
       "Microsoft account: Not signed in.";
     document.getElementById("signOutButton").style.display = "none";
+    document.getElementById("accountStatus").textContent = selectedAccount || "NOT SET";
     document.getElementById("message").textContent =
       "Signed out. You can still use your local account on offline-mode servers.";
   } catch (error) {
@@ -589,11 +591,6 @@ async function launchGame() {
   const message = document.getElementById("message");
   const version = document.getElementById("version").value;
 
-  if (!selectedAccount) {
-    message.textContent = "Please save a local account first.";
-    return;
-  }
-
   if (!version) {
     message.textContent = "Please select a Minecraft version first.";
     return;
@@ -602,8 +599,12 @@ async function launchGame() {
   message.textContent = "Preparing Minecraft " + version + "...";
 
   try {
+    const accountStatus = await window.vanished.getMicrosoftAccountStatus();
+    if (!accountStatus.signedIn && !selectedAccount) {
+      throw new Error("Sign in with Microsoft or save a local username first.");
+    }
     const result = await window.vanished.launchMinecraft({
-      username: selectedAccount,
+      username: selectedAccount || "",
       version
     });
 
