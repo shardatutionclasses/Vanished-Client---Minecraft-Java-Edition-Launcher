@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, safeStorage } = require("electron");
 const path = require("path");
 const fs = require("fs/promises");
 const crypto = require("crypto");
@@ -8,7 +8,35 @@ const { promisify } = require("util");
 const { PublicClientApplication } = require("@azure/msal-node");
 
 const MICROSOFT_CLIENT_ID = "02adf6e5-1ade-4a30-b9fc-6d4eca5f694b";
-const microsoftAuth = new PublicClientApplication({ auth: { clientId: MICROSOFT_CLIENT_ID, authority: "https://login.microsoftonline.com/common" } });
+let microsoftAuth = null;
+const microsoftCachePath = path.join(app.getPath("userData"), "microsoft-auth-cache.bin");
+
+function createMicrosoftAuth() {
+  const cachePlugin = {
+    beforeCacheAccess: async (context) => {
+      try {
+        const encrypted = await fs.readFile(microsoftCachePath);
+        if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows secure storage is unavailable.");
+        context.tokenCache.deserialize(safeStorage.decryptString(encrypted));
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+    },
+    afterCacheAccess: async (context) => {
+      if (!context.cacheHasChanged) return;
+      if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows secure storage is unavailable; Microsoft login cache was not saved.");
+      const encrypted = safeStorage.encryptString(context.tokenCache.serialize());
+      await fs.mkdir(path.dirname(microsoftCachePath), { recursive: true });
+      const temporary = microsoftCachePath + ".tmp";
+      await fs.writeFile(temporary, encrypted, { mode: 0o600 });
+      await fs.rename(temporary, microsoftCachePath);
+    }
+  };
+  return new PublicClientApplication({
+    auth: { clientId: MICROSOFT_CLIENT_ID, authority: "https://login.microsoftonline.com/common" },
+    cache: { cachePlugin }
+  });
+}
 let minecraftSession = null;
 const execFileAsync = promisify(execFile);
 
@@ -233,23 +261,11 @@ function offlineUUID(username) {
   ].join("-");
 }
 
-ipcMain.handle("microsoft-login", async (event) => {
-  minecraftSession = null;
-  try {
-    event.sender.send("minecraft-launch-status", { type: "progress", message: "Connecting to Microsoft sign-in..." });
-    const tokenResult = await microsoftAuth.acquireTokenByDeviceCode({
-      scopes: ["XboxLive.signin", "offline_access"],
-      deviceCodeCallback: (deviceCode) => {
-        if (!event.sender.isDestroyed()) event.sender.send("microsoft-device-code", {
-          message: deviceCode.message, userCode: deviceCode.userCode,
-          verificationUri: deviceCode.verificationUri, expiresIn: deviceCode.expiresIn
-        });
-      }
-    });
 
+async function finishMinecraftAuthentication(msalAccessToken, event = null) {
     const xboxResponse = await fetch("https://user.auth.xboxlive.com/user/authenticate", {
       method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({ Properties: { AuthMethod: "RPS", SiteName: "user.auth.xboxlive.com", RpsTicket: "d=" + tokenResult.accessToken }, RelyingParty: "http://auth.xboxlive.com", TokenType: "JWT" })
+      body: JSON.stringify({ Properties: { AuthMethod: "RPS", SiteName: "user.auth.xboxlive.com", RpsTicket: "d=" + msalAccessToken }, RelyingParty: "http://auth.xboxlive.com", TokenType: "JWT" })
     });
     const xboxData = await xboxResponse.json();
     if (!xboxResponse.ok) throw new Error(xboxData?.XErr ? "Xbox authentication error: " + xboxData.XErr : "Xbox authentication failed.");
@@ -296,8 +312,28 @@ ipcMain.handle("microsoft-login", async (event) => {
       username: profile.name,
       xuid: xstsData.DisplayClaims?.xui?.[0]?.xid || ""
     };
+
+  if (event?.sender && !event.sender.isDestroyed()) {
     event.sender.send("minecraft-launch-status", { type: "success", message: "Signed in as " + profile.name });
-    return { success: true, username: profile.name, uuid: profile.id };
+  }
+  return { success: true, username: profile.name, uuid: profile.id };
+}
+
+ipcMain.handle("microsoft-login", async (event) => {
+  minecraftSession = null;
+  try {
+    event.sender.send("minecraft-launch-status", { type: "progress", message: "Connecting to Microsoft sign-in..." });
+    const tokenResult = await microsoftAuth.acquireTokenByDeviceCode({
+      scopes: ["XboxLive.signin", "offline_access"],
+      deviceCodeCallback: (deviceCode) => {
+        if (!event.sender.isDestroyed()) event.sender.send("microsoft-device-code", {
+          message: deviceCode.message, userCode: deviceCode.userCode,
+          verificationUri: deviceCode.verificationUri, expiresIn: deviceCode.expiresIn
+        });
+      }
+    });
+
+    return await finishMinecraftAuthentication(tokenResult.accessToken, event);
   } catch (error) {
     console.error("[Microsoft Login Failed]", error);
     return { success: false, error: error.message || "Microsoft sign-in failed." };
@@ -306,7 +342,20 @@ ipcMain.handle("microsoft-login", async (event) => {
 
 ipcMain.handle("sign-out", async () => {
   minecraftSession = null;
-  return { success: true };
+  try {
+    if (microsoftAuth) {
+      const accounts = await microsoftAuth.getTokenCache().getAllAccounts();
+      for (const account of accounts) await microsoftAuth.getTokenCache().removeAccount(account);
+    }
+    await fs.unlink(microsoftCachePath).catch(error => { if (error.code !== "ENOENT") throw error; });
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: "Could not clear the saved Microsoft session: " + error.message };
+  }
+});
+
+ipcMain.handle("get-microsoft-account-status", async () => {
+  return { signedIn: Boolean(minecraftSession), username: minecraftSession?.username || null };
 });
 
 ipcMain.handle("get-minecraft-versions", async () => {
@@ -461,7 +510,23 @@ ipcMain.handle("launch-minecraft", async (event, data) => {
   }
 });
 
-app.whenReady().then(createWindow);
+app.whenReady().then(async () => {
+  microsoftAuth = createMicrosoftAuth();
+  createWindow();
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return;
+    const accounts = await microsoftAuth.getTokenCache().getAllAccounts();
+    if (!accounts.length) return;
+    const tokenResult = await microsoftAuth.acquireTokenSilent({
+      account: accounts[0],
+      scopes: ["XboxLive.signin", "offline_access"]
+    });
+    await finishMinecraftAuthentication(tokenResult.accessToken);
+  } catch (error) {
+    console.warn("[Microsoft Session Restore] Sign-in required again:", error.message);
+    minecraftSession = null;
+  }
+});
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
