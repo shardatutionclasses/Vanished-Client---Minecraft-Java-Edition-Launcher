@@ -38,6 +38,7 @@ function createMicrosoftAuth() {
   });
 }
 let minecraftSession = null;
+let microsoftRestorePromise = Promise.resolve();
 const execFileAsync = promisify(execFile);
 
 function createWindow() {
@@ -355,6 +356,7 @@ ipcMain.handle("sign-out", async () => {
 });
 
 ipcMain.handle("get-microsoft-account-status", async () => {
+  await microsoftRestorePromise;
   return { signedIn: Boolean(minecraftSession), username: minecraftSession?.username || null };
 });
 
@@ -513,19 +515,22 @@ ipcMain.handle("launch-minecraft", async (event, data) => {
 app.whenReady().then(async () => {
   microsoftAuth = createMicrosoftAuth();
   createWindow();
-  try {
-    if (!safeStorage.isEncryptionAvailable()) return;
-    const accounts = await microsoftAuth.getTokenCache().getAllAccounts();
-    if (!accounts.length) return;
-    const tokenResult = await microsoftAuth.acquireTokenSilent({
-      account: accounts[0],
-      scopes: ["XboxLive.signin", "offline_access"]
-    });
-    await finishMinecraftAuthentication(tokenResult.accessToken);
-  } catch (error) {
-    console.warn("[Microsoft Session Restore] Sign-in required again:", error.message);
-    minecraftSession = null;
-  }
+  microsoftRestorePromise = (async () => {
+    try {
+      if (!safeStorage.isEncryptionAvailable()) return;
+      const accounts = await microsoftAuth.getTokenCache().getAllAccounts();
+      if (!accounts.length) return;
+      const tokenResult = await microsoftAuth.acquireTokenSilent({
+        account: accounts[0],
+        scopes: ["XboxLive.signin", "offline_access"]
+      });
+      await finishMinecraftAuthentication(tokenResult.accessToken);
+    } catch (error) {
+      console.warn("[Microsoft Session Restore] Sign-in required again:", error.message);
+      minecraftSession = null;
+    }
+  })();
+  await microsoftRestorePromise;
 });
 
 app.on("window-all-closed", () => {
