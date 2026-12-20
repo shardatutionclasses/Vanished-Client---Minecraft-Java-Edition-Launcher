@@ -2,6 +2,9 @@ const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("path");
 const crypto = require("crypto");
 const { Client } = require("minecraft-launcher-core");
+const { execFile } = require("child_process");
+const { promisify } = require("util");
+const execFileAsync = promisify(execFile);
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -20,6 +23,45 @@ function createWindow() {
   });
 
   win.loadFile("index.html");
+}
+
+// Find an installed Java runtime compatible with the selected Minecraft release.
+function requiredJavaMajor(version) {
+  const parts = version.split(".").map(Number);
+  const minor = parts[1] || 0;
+  const patch = parts[2] || 0;
+
+  if (parts[0] >= 26) return 25;
+  if (parts[0] > 1) return 25;
+  if (minor >= 20 && (minor > 20 || patch >= 5)) return 21;
+  if (minor >= 18) return 17;
+  if (minor === 17) return 16;
+  return 8;
+}
+
+async function findCompatibleJava(version) {
+  const required = requiredJavaMajor(version);
+  let paths;
+
+  try {
+    const result = await execFileAsync("where.exe", ["java"]);
+    paths = [...new Set(result.stdout.split(/\\r?\\n/).map(p => p.trim()).filter(Boolean))];
+  } catch {
+    throw new Error("Java " + required + " or newer is required. Java was not found on this PC.");
+  }
+
+  for (const javaPath of paths) {
+    try {
+      const result = await execFileAsync(javaPath, ["-version"]);
+      const output = (result.stderr || "") + (result.stdout || "");
+      const match = output.match(/version "(?:1\\.)?(\\d+)/i) || output.match(/openjdk (\\d+)/i);
+      if (match && Number(match[1]) >= required) return javaPath;
+    } catch {
+      // Try the next Java installation found on PATH.
+    }
+  }
+
+  throw new Error("Minecraft " + version + " requires Java " + required + " or newer. No compatible Java installation was found.");
 }
 
 // Minecraft-compatible UUID for a username-only offline profile.
@@ -136,7 +178,10 @@ ipcMain.handle("launch-minecraft", async (event, data) => {
       });
     });
 
+    const javaPath = await findCompatibleJava(version);
+
     const options = {
+      javaPath,
       authorization: {
         access_token: "",
         client_token: crypto.randomUUID(),
