@@ -440,11 +440,19 @@ button {
     <h2>Performance Settings</h2>
     <label for="ramAllocation">Minecraft RAM Allocation</label>
     <select id="ramAllocation">
-      <option value="2">2 GB — Low memory</option>
+      <option value="2">2 GB</option>
       <option value="3" selected>3 GB — Recommended for 8 GB RAM</option>
-      <option value="4">4 GB — Higher allocation</option>
+      <option value="4">4 GB</option>
+      <option value="5">5 GB</option>
+      <option value="6">6 GB</option>
+      <option value="7">7 GB</option>
+      <option value="8">8 GB</option>
+      <option value="9">9 GB</option>
+      <option value="10">10 GB</option>
+      <option value="11">11 GB</option>
+      <option value="12">12 GB</option>
     </select>
-    <p class="account-info">On an 8 GB laptop, 3 GB is recommended. Keep memory available for Windows and background apps.</p>
+    <p class="account-info">Choose 2–12 GB. Do not allocate more RAM than your PC can spare. On an 8 GB laptop, 3 GB is recommended; 12 GB requires a PC with substantially more memory.</p>
     <button class="primary" onclick="saveSettings()">SAVE SETTINGS</button>
     <p id="settingsMessage" class="account-info"></p>
   </section>
