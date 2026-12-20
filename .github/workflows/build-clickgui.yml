@@ -27,7 +27,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "9.9.0"
+          gradle-version: "9.6.0"
 
       - name: Build Fabric mod
         working-directory: clickgui
@@ -36,15 +36,15 @@ jobs:
       - name: Upload mod artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Vanished-ClickGUI-Minecraft-26.4.1
+          name: Vanished-ClickGUI-Minecraft-26.3
           path: clickgui/build/libs/vanished-clickgui-1.0.0.jar
           if-no-files-found: error
 
       - name: Publish mod release asset
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vanished-clickgui-26.4.1
-          name: Vanished ClickGUI for Minecraft 26.4.1
+          tag_name: vanished-clickgui-26.3
+          name: Vanished ClickGUI for Minecraft 26.3
           target_commitish: ${{ github.sha }}
           make_latest: false
           files: clickgui/build/libs/vanished-clickgui-1.0.0.jar
