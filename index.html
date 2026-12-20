@@ -811,15 +811,25 @@ async function loadMinecraftVersions() {
       dropdown.appendChild(option);
     });
 
+    const modsDropdown = document.getElementById("modsVersion");
+    modsDropdown.innerHTML = "";
+    result.versions.forEach(version => {
+      const option = document.createElement("option");
+      option.value = version.id;
+      option.textContent = "Minecraft " + version.id;
+      modsDropdown.appendChild(option);
+    });
+
     if (dropdown.options.length > 0) {
       dropdown.selectedIndex = 0;
-      document.getElementById("versionStatus").textContent =
-        dropdown.value;
+      modsDropdown.value = dropdown.value;
+      document.getElementById("versionStatus").textContent = dropdown.value;
     }
 
     dropdown.addEventListener("change", () => {
-      document.getElementById("versionStatus").textContent =
-        dropdown.value || "NOT SET";
+      document.getElementById("versionStatus").textContent = dropdown.value || "NOT SET";
+      modsDropdown.value = dropdown.value;
+      if (document.getElementById("mods-panel").style.display !== "none") refreshCustomMods();
     });
 
   } catch (error) {
