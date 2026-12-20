@@ -1,6 +1,9 @@
 
 name: Build Vanished Client
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   push:
@@ -30,3 +33,12 @@ jobs:
         with:
           name: Vanished-Client-Windows
           path: dist/*.exe
+
+      - name: Publish Windows installer release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: vanished-client-v1.0.0
+          name: Vanished Client for Windows
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          files: dist/*.exe
