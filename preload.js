@@ -19,6 +19,9 @@ contextBridge.exposeInMainWorld("vanished", {
   listCustomMods: (data) => ipcRenderer.invoke("list-custom-mods", data),
   addCustomMod: (data) => ipcRenderer.invoke("add-custom-mod", data),
   removeCustomMod: (data) => ipcRenderer.invoke("remove-custom-mod", data),
+  chooseSkinFile: () => ipcRenderer.invoke("choose-skin-file"),
+  applyMinecraftSkin: (data) => ipcRenderer.invoke("apply-minecraft-skin", data),
+  resetMinecraftSkin: () => ipcRenderer.invoke("reset-minecraft-skin"),
 
   onMicrosoftDeviceCode: (callback) => {
     const listener = (_event, details) => callback(details);
