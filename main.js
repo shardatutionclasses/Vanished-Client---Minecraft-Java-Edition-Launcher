@@ -482,10 +482,11 @@ async function installFabricFpsModpack(gameRoot, minecraftVersion, javaPath, eve
   const markerPath = path.join(gameRoot, ".vanished-" + modpackType + "-modpack.json");
   try {
     const marker = JSON.parse(await fs.readFile(markerPath, "utf8"));
-    const sodiumExists = (marker.files || []).some(name => name.toLowerCase().startsWith("sodium") && name.toLowerCase().endsWith(".jar"));
-    if (marker.minecraftVersion === minecraftVersion && sodiumExists) {
-      const sodiumPath = path.join(modsDirectory, marker.files.find(name => name.toLowerCase().startsWith("sodium") && name.toLowerCase().endsWith(".jar")));
-      await fs.access(sodiumPath);
+    const sodiumName = (marker.files || []).find(name => name.toLowerCase().startsWith("sodium") && name.toLowerCase().endsWith(".jar"));
+    const offlineSkinsName = (marker.files || []).find(name => name.toLowerCase().startsWith("offlineskins") && name.toLowerCase().endsWith(".jar"));
+    if (marker.minecraftVersion === minecraftVersion && sodiumName && offlineSkinsName) {
+      await fs.access(path.join(modsDirectory, sodiumName));
+      await fs.access(path.join(modsDirectory, offlineSkinsName));
       status(modpackType === "pvp-fabric" ? "Fabric PvP Modpack is ready." : "Fabric FPS Modpack is ready.");
       return { versionId: fabricId, installed: marker.installed || [], skipped: marker.skipped || [] };
     }
@@ -495,8 +496,8 @@ async function installFabricFpsModpack(gameRoot, minecraftVersion, javaPath, eve
 
   status(modpackType === "pvp-fabric" ? "Downloading compatible PvP HUD and performance mods..." : "Downloading compatible FPS mods...");
   const projects = modpackType === "pvp-fabric"
-    ? ["sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling", "fabric-api", "modmenu", "keycps"]
-    : ["sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling", "fabric-api"];
+    ? ["sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling", "fabric-api", "modmenu", "keycps", "offlineskins"]
+    : ["sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling", "fabric-api", "offlineskins"];
   const installed = [];
   const skipped = [];
 
@@ -673,6 +674,29 @@ ipcMain.handle("choose-skin-file", async (event) => {
       ...dimensions
     };
   } catch (error) { return { success: false, error: error.message }; }
+});
+
+ipcMain.handle("save-local-skin", async (_event, data) => {
+  try {
+    const username = String(data?.username || "").trim();
+    const version = String(data?.version || "").trim();
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) throw new Error("Save a valid local username first.");
+    if (!/^\d+\.\d+(?:\.\d+)?$/.test(version)) throw new Error("Choose a valid Minecraft version first.");
+    const buffer = Buffer.from(String(data?.base64 || ""), "base64");
+    const dimensions = validateSkinPng(buffer);
+    const instancesRoot = path.join(app.getPath("userData"), "minecraft", "instances");
+    const destinations = [
+      path.join(instancesRoot, "fabric-" + version, "config", "offlineskins", username + ".png"),
+      path.join(instancesRoot, "pvp-fabric-" + version, "config", "offlineskins", username + ".png")
+    ];
+    for (const destination of destinations) {
+      await fs.mkdir(path.dirname(destination), { recursive: true });
+      const temporary = destination + ".tmp";
+      await fs.writeFile(temporary, buffer);
+      await fs.rename(temporary, destination);
+    }
+    return { success: true, username, width: dimensions.width, height: dimensions.height };
+  } catch (error) { return { success: false, error: error.message || "Could not save local skin." }; }
 });
 
 ipcMain.handle("apply-minecraft-skin", async (_event, data) => {
