@@ -45,7 +45,7 @@ async function findCompatibleJava(version) {
 
   try {
     const result = await execFileAsync("where.exe", ["java"]);
-    paths = [...new Set(result.stdout.split(/\\r?\\n/).map(p => p.trim()).filter(Boolean))];
+    paths = [...new Set(result.stdout.split(/\r?\n/).map(p => p.trim()).filter(Boolean))];
   } catch {
     throw new Error("Java " + required + " or newer is required. Java was not found on this PC.");
   }
@@ -54,7 +54,7 @@ async function findCompatibleJava(version) {
     try {
       const result = await execFileAsync(javaPath, ["-version"]);
       const output = (result.stderr || "") + (result.stdout || "");
-      const match = output.match(/version "(?:1\\.)?(\\d+)/i) || output.match(/openjdk (\\d+)/i);
+      const match = output.match(/version "(?:1\.)?(\d+)/i) || output.match(/openjdk (\d+)/i);
       if (match && Number(match[1]) >= required) return javaPath;
     } catch {
       // Try the next Java installation found on PATH.
