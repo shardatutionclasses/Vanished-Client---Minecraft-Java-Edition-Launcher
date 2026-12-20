@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("path");
+const fs = require("fs/promises");
 const crypto = require("crypto");
 const { Client } = require("minecraft-launcher-core");
 const { execFile } = require("child_process");
@@ -25,29 +26,148 @@ function createWindow() {
   win.loadFile("index.html");
 }
 
-// Find an installed Java runtime compatible with the selected Minecraft release.
-function requiredJavaMajor(version) {
-  const parts = version.split(".").map(Number);
-  const minor = parts[1] || 0;
-  const patch = parts[2] || 0;
-
-  if (parts[0] >= 26) return 25;
-  if (parts[0] > 1) return 25;
-  if (minor >= 20 && (minor > 20 || patch >= 5)) return 21;
-  if (minor >= 18) return 17;
-  if (minor === 17) return 16;
-  return 8;
+// Download and verify Mojang's official Java runtime for the selected Minecraft version.
+async function fetchJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Download failed (" + response.status + "): " + url);
+  return response.json();
 }
 
-async function findCompatibleJava(version) {
-  const required = requiredJavaMajor(version);
-  let paths;
+function javaRequirement(version, versionInfo) {
+  if (versionInfo.javaVersion?.component && versionInfo.javaVersion?.majorVersion) {
+    return {
+      component: versionInfo.javaVersion.component,
+      major: Number(versionInfo.javaVersion.majorVersion)
+    };
+  }
 
+  const match = version.match(/^1\.(\d+)(?:\.(\d+))?$/);
+  if (!match) throw new Error("Minecraft metadata did not specify the required Java runtime.");
+
+  const minor = Number(match[1]);
+  const patch = Number(match[2] || 0);
+
+  if (minor <= 16) return { component: "jre-legacy", major: 8 };
+  if (minor === 17) return { component: "java-runtime-alpha", major: 16 };
+  if (minor <= 19) return { component: "java-runtime-beta", major: 17 };
+  if (minor === 20 && patch <= 4) return { component: "java-runtime-gamma", major: 17 };
+  return { component: "java-runtime-delta", major: 21 };
+}
+
+function safeRuntimePath(root, relativeName) {
+  const destination = path.resolve(root, relativeName);
+  if (destination !== root && !destination.startsWith(root + path.sep)) {
+    throw new Error("Invalid path in Mojang runtime manifest.");
+  }
+  return destination;
+}
+
+async function installMojangRuntime(component, platform, event) {
+  const runtimeIndexUrl = "https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
+  const runtimeIndex = await fetchJson(runtimeIndexUrl);
+  const builds = runtimeIndex[platform]?.[component];
+
+  if (!Array.isArray(builds) || builds.length === 0) {
+    throw new Error("Mojang has no Java runtime for " + component + " on " + platform + ".");
+  }
+
+  const selectedBuild = builds[0];
+  const runtimeManifest = await fetchJson(selectedBuild.manifest.url);
+  const runtimeName = String(selectedBuild.version?.name || "current").replace(/[^A-Za-z0-9._-]/g, "_");
+  const runtimeRoot = path.join(app.getPath("userData"), "runtimes", component, platform, runtimeName);
+  const javaExecutable = path.join(runtimeRoot, "bin", "java.exe");
+  const completionMarker = path.join(runtimeRoot, ".vanished-runtime-ready");
+
+  try {
+    await fs.access(javaExecutable);
+    await fs.access(completionMarker);
+    return javaExecutable;
+  } catch {
+    // Install or repair an incomplete runtime.
+  }
+
+  await fs.mkdir(runtimeRoot, { recursive: true });
+  const entries = Object.entries(runtimeManifest.files || {});
+  const regularFiles = entries.filter(([, item]) => item.type === "file");
+  const links = entries.filter(([, item]) => item.type === "link");
+  let completed = 0;
+
+  for (const [name, item] of entries) {
+    if (item.type === "directory") {
+      await fs.mkdir(safeRuntimePath(runtimeRoot, name), { recursive: true });
+    }
+  }
+
+  for (const [name, item] of regularFiles) {
+    const raw = item.downloads?.raw;
+    if (!raw?.url) throw new Error("A Java runtime file is missing its official download URL.");
+
+    const destination = safeRuntimePath(runtimeRoot, name);
+    await fs.mkdir(path.dirname(destination), { recursive: true });
+
+    let existingIsValid = false;
+    if (raw.sha1) {
+      try {
+        const existing = await fs.readFile(destination);
+        existingIsValid = crypto.createHash("sha1").update(existing).digest("hex") === raw.sha1;
+      } catch {
+        existingIsValid = false;
+      }
+    }
+
+    if (!existingIsValid) {
+      const response = await fetch(raw.url);
+      if (!response.ok) throw new Error("Could not download Java runtime file: " + name);
+      const bytes = Buffer.from(await response.arrayBuffer());
+
+      if (raw.sha1) {
+        const actualHash = crypto.createHash("sha1").update(bytes).digest("hex");
+        if (actualHash !== raw.sha1) throw new Error("Java runtime file failed SHA-1 verification: " + name);
+      }
+
+      const temporaryPath = destination + ".vanished-download";
+      await fs.writeFile(temporaryPath, bytes);
+      await fs.rename(temporaryPath, destination);
+    }
+
+    completed++;
+    if (event?.sender && !event.sender.isDestroyed()) {
+      event.sender.send("minecraft-launch-status", {
+        type: "progress",
+        message: "Installing Java runtime... " + completed + "/" + regularFiles.length
+      });
+    }
+  }
+
+  for (const [name, item] of links) {
+    const destination = safeRuntimePath(runtimeRoot, name);
+    const target = safeRuntimePath(runtimeRoot, item.target || "");
+    await fs.mkdir(path.dirname(destination), { recursive: true });
+    try {
+      const stat = await fs.stat(target);
+      await fs.symlink(target, destination, stat.isDirectory() ? "junction" : "file");
+    } catch {
+      const stat = await fs.stat(target);
+      if (stat.isDirectory()) {
+        await fs.cp(target, destination, { recursive: true, force: true });
+      } else {
+        await fs.copyFile(target, destination);
+      }
+    }
+  }
+
+  await fs.access(javaExecutable);
+  await fs.writeFile(completionMarker, selectedBuild.manifest.sha1 || "verified");
+  return javaExecutable;
+}
+
+async function findInstalledJava(requiredMajor) {
+  let paths;
   try {
     const result = await execFileAsync("where.exe", ["java"]);
     paths = [...new Set(result.stdout.split(/\r?\n/).map(p => p.trim()).filter(Boolean))];
   } catch {
-    throw new Error("Java " + required + " or newer is required. Java was not found on this PC.");
+    return null;
   }
 
   for (const javaPath of paths) {
@@ -55,13 +175,37 @@ async function findCompatibleJava(version) {
       const result = await execFileAsync(javaPath, ["-version"]);
       const output = (result.stderr || "") + (result.stdout || "");
       const match = output.match(/version "(?:1\.)?(\d+)/i) || output.match(/openjdk (\d+)/i);
-      if (match && Number(match[1]) >= required) return javaPath;
+      if (match && Number(match[1]) === requiredMajor) return javaPath;
     } catch {
-      // Try the next Java installation found on PATH.
+      // Check the next Java installation.
     }
   }
+  return null;
+}
 
-  throw new Error("Minecraft " + version + " requires Java " + required + " or newer. No compatible Java installation was found.");
+async function resolveJavaRuntime(version, event) {
+  const versionManifest = await fetchJson("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json");
+  const versionEntry = versionManifest.versions.find(item => item.id === version);
+  if (!versionEntry) throw new Error("This Minecraft version is not in Mojang's official version list.");
+
+  const versionInfo = await fetchJson(versionEntry.url);
+  const requirement = javaRequirement(version, versionInfo);
+  const platform = process.arch === "arm64" ? "windows-arm64" : "windows-x64";
+
+  if (event?.sender && !event.sender.isDestroyed()) {
+    event.sender.send("minecraft-launch-status", {
+      type: "progress",
+      message: "Checking official Java " + requirement.major + " runtime..."
+    });
+  }
+
+  try {
+    return await installMojangRuntime(requirement.component, platform, event);
+  } catch (runtimeError) {
+    const installedJava = await findInstalledJava(requirement.major);
+    if (installedJava) return installedJava;
+    throw new Error("Could not install the official Java " + requirement.major + " runtime. " + runtimeError.message);
+  }
 }
 
 // Minecraft-compatible UUID for a username-only offline profile.
@@ -178,7 +322,7 @@ ipcMain.handle("launch-minecraft", async (event, data) => {
       });
     });
 
-    const javaPath = await findCompatibleJava(version);
+    const javaPath = await resolveJavaRuntime(version, event);
 
     const options = {
       javaPath,
