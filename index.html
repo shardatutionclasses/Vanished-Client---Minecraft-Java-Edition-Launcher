@@ -13,8 +13,20 @@
   padding: 0;
 }
 
+:root {
+  --bg: #09070f;
+  --sidebar: #100c19;
+  --panel: #171121;
+  --purple: #a855f7;
+  --purple-light: #c084fc;
+  --muted: #9992a6;
+  --border: #30213f;
+}
+
 body {
-  background: #0b0812;
+  background:
+    radial-gradient(ellipse at 75% 5%, #251238 0%, transparent 40%),
+    var(--bg);
   color: white;
   font-family: Arial, sans-serif;
   min-height: 100vh;
@@ -22,86 +34,223 @@ body {
 
 .sidebar {
   position: fixed;
-  width: 230px;
-  height: 100vh;
-  background: #120d1d;
+  inset: 0 auto 0 0;
+  width: 245px;
+  background: rgba(16,12,25,.96);
+  border-right: 1px solid var(--border);
   padding: 30px 20px;
-  border-right: 1px solid #30203f;
+  z-index: 5;
 }
 
 .logo {
-  font-size: 25px;
-  font-weight: bold;
-  color: #bd79ff;
-  letter-spacing: 3px;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 4px;
+  color: var(--purple-light);
 }
 
-.menu {
-  margin-top: 60px;
+.logo span {
+  color: white;
+}
+
+.tagline {
+  color: #756a84;
+  font-size: 10px;
+  letter-spacing: 2px;
+  margin-top: 7px;
+}
+
+.menu-label {
+  color: #62576e;
+  font-size: 10px;
+  letter-spacing: 2px;
+  margin: 55px 12px 16px;
 }
 
 .menu button {
   width: 100%;
-  padding: 16px;
-  margin-bottom: 12px;
+  padding: 15px;
+  margin-bottom: 9px;
   text-align: left;
-  border: none;
-  border-radius: 9px;
+  border: 1px solid transparent;
+  border-radius: 11px;
   background: transparent;
-  color: #aaa;
-  font-size: 15px;
+  color: #aaa1b7;
+  font-size: 14px;
   cursor: pointer;
+  transition: .2s;
 }
 
-.menu button.active,
-.menu button:hover {
-  background: #38204f;
+.menu button:hover,
+.menu button.active {
+  background: linear-gradient(100deg,#39204f,#241531);
+  border-color: #563472;
   color: white;
 }
 
-main {
-  margin-left: 230px;
-  padding: 45px;
+.sidebar-bottom {
+  position: absolute;
+  bottom: 25px;
+  color: #71667d;
+  font-size: 11px;
+  line-height: 1.8;
 }
 
-.top {
+main {
+  margin-left: 245px;
+  padding: 38px 5%;
+  max-width: 1600px;
+}
+
+.topbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: 40px;
 }
 
-.status {
-  color: #a978e5;
-  font-size: 13px;
-}
-
-h1 {
-  font-size: 36px;
+.page-label {
+  color: var(--purple-light);
+  font-size: 11px;
+  letter-spacing: 3px;
   margin-bottom: 10px;
 }
 
+h1 {
+  font-size: clamp(28px,4vw,42px);
+  letter-spacing: -1px;
+}
+
 .subtitle {
-  color: #999;
+  color: var(--muted);
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.status {
+  background: #191225;
+  border: 1px solid var(--border);
+  color: #c084fc;
+  border-radius: 30px;
+  padding: 11px 17px;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 280px;
+  padding: 42px;
+  border: 1px solid #563472;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 85% 50%,#7135a5 0%,transparent 35%),
+    linear-gradient(115deg,#241431,#110d1c 70%);
+  box-shadow: 0 15px 60px #0006;
+}
+
+.hero::after {
+  content: "V";
+  position: absolute;
+  right: 9%;
+  top: -65px;
+  font-size: 340px;
+  font-weight: 900;
+  color: #ffffff08;
+  pointer-events: none;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 1;
+  max-width: 520px;
+}
+
+.hero-label {
+  color: #d8b4fe;
+  font-size: 11px;
+  letter-spacing: 3px;
+}
+
+.hero h2 {
+  font-size: 36px;
+  margin: 20px 0 12px;
+}
+
+.hero p {
+  color: #c2b4d0;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+.hero-button {
+  margin-top: 24px;
+  padding: 13px 22px;
+  border: none;
+  border-radius: 9px;
+  background: var(--purple);
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.hero-button:hover,
+.primary:hover {
+  background: #c084fc;
+  transform: translateY(-2px);
+}
+
+.section-heading {
+  font-size: 19px;
+  margin: 38px 0 18px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 16px;
+}
+
+.stat-card {
+  padding: 21px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.stat-title {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stat-value {
+  font-size: 20px;
+  font-weight: bold;
+  margin-top: 12px;
+  color: #d8b4fe;
 }
 
 .panel {
-  background: #171020;
-  border: 1px solid #39264d;
+  background: linear-gradient(145deg,#1b1426,#120e1b);
+  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 28px;
-  margin-top: 35px;
-  max-width: 700px;
+  margin-top: 22px;
+  max-width: 850px;
 }
 
-h2 {
+.panel h2 {
+  font-size: 20px;
   margin-bottom: 22px;
 }
 
 label {
   display: block;
-  color: #bbb;
-  margin-top: 18px;
-  margin-bottom: 9px;
+  color: #c3b8d0;
+  font-size: 13px;
+  margin: 20px 0 9px;
 }
 
 input, select {
@@ -114,22 +263,23 @@ input, select {
   outline: none;
 }
 
+input:focus, select:focus {
+  border-color: var(--purple);
+}
+
 button {
   cursor: pointer;
+  transition: .2s;
 }
 
 .primary {
-  background: #984ee5;
+  background: var(--purple);
   color: white;
   border: none;
   border-radius: 9px;
   padding: 14px 20px;
   font-weight: bold;
   margin-top: 15px;
-}
-
-.primary:hover {
-  background: #b477f5;
 }
 
 .secondary {
@@ -141,12 +291,17 @@ button {
   margin-top: 12px;
 }
 
+.secondary:hover {
+  background: #38254b;
+}
+
 .play {
   display: block;
   width: 100%;
   margin-top: 25px;
   padding: 18px;
   font-size: 17px;
+  box-shadow: 0 5px 25px #a855f733;
 }
 
 .account-info {
@@ -162,9 +317,54 @@ button {
 }
 
 .footer {
-  margin-top: 35px;
+  margin-top: 45px;
   color: #625b6b;
-  font-size: 12px;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+@media(max-width:850px) {
+  .sidebar {
+    width: 190px;
+  }
+  main {
+    margin-left: 190px;
+    padding: 25px;
+  }
+  .hero {
+    padding: 28px;
+  }
+}
+
+@media(max-width:600px) {
+  .sidebar {
+    width: 100%;
+    height: auto;
+    position: relative;
+    padding: 18px;
+  }
+  .menu {
+    display: flex;
+    gap: 5px;
+    margin-top: 20px;
+  }
+  .menu-label, .sidebar-bottom {
+    display: none;
+  }
+  .menu button {
+    padding: 10px;
+    font-size: 12px;
+  }
+  main {
+    margin-left: 0;
+    padding: 22px;
+  }
+  .stats {
+    grid-template-columns: 1fr;
+  }
+  .status {
+    display: none;
+  }
 }
 </style>
 </head>
@@ -172,32 +372,77 @@ button {
 <body>
 
 <aside class="sidebar">
-  <div class="logo">VANISHED</div>
+  <div class="logo">VANISHED<span>.</span></div>
+  <div class="tagline">YOUR GAME. YOUR RULES.</div>
+
+  <div class="menu-label">MAIN MENU</div>
 
   <div class="menu">
-    <button class="active">⌂ Home</button>
-    <button onclick="showAccounts()">♙ Accounts</button>
-    <button onclick="showVersions()">▣ Versions</button>
-    <button onclick="showSettings()">⚙ Settings</button>
+    <button class="active">⌂ &nbsp; Home</button>
+    <button onclick="showAccounts()">♙ &nbsp; Accounts</button>
+    <button onclick="showVersions()">▣ &nbsp; Versions</button>
+    <button onclick="showSettings()">⚙ &nbsp; Settings</button>
+  </div>
+
+  <div class="sidebar-bottom">
+    VANISHED CLIENT<br>
+    UNOFFICIAL MINECRAFT LAUNCHER
   </div>
 </aside>
 
 <main>
-  <div class="top">
+
+  <div class="topbar">
     <div>
+      <div class="page-label">YOUR GAMING SPACE</div>
       <h1>Welcome Back!</h1>
       <p class="subtitle">Your Minecraft. Your Experience.</p>
     </div>
-    <div class="status">● VANISHED CLIENT</div>
+    <div class="status">● CLIENT READY</div>
   </div>
 
-  <section class="panel">
+  <section class="hero">
+    <div class="hero-content">
+      <div class="hero-label">VANISHED CLIENT EXPERIENCE</div>
+      <h2>Enter Your World.</h2>
+      <p>
+        A new Minecraft experience is waiting.
+        Choose your version, select your profile
+        and get ready to play.
+      </p>
+      <button class="hero-button"
+        onclick="document.getElementById('launch-panel').scrollIntoView({behavior:'smooth'})">
+        EXPLORE LAUNCHER →
+      </button>
+    </div>
+  </section>
+
+  <h2 class="section-heading">Launcher Overview</h2>
+
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-title">CLIENT STATUS</div>
+      <div class="stat-value">READY</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-title">ACCOUNT</div>
+      <div class="stat-value" id="accountStatus">NOT SET</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-title">GAME VERSION</div>
+      <div class="stat-value" id="versionStatus">LOADING</div>
+    </div>
+  </div>
+
+  <section class="panel" id="launch-panel">
     <h2>Launch Minecraft</h2>
 
     <label>Minecraft Version</label>
-   <select id="version">
-  <option value="">Loading Minecraft versions...</option>
-</select>
+    <select id="version">
+      <option value="">Loading Minecraft versions...</option>
+    </select>
 
     <label>Local Account Username</label>
     <input id="username"
@@ -218,15 +463,16 @@ button {
     </button>
 
     <button class="primary play" onclick="launchGame()">
-      PLAY
+      ▶ &nbsp; PLAY MINECRAFT
     </button>
 
     <p id="message"></p>
   </section>
 
   <div class="footer">
-    VANISHED CLIENT • UNOFFICIAL MINECRAFT LAUNCHER
+    VANISHED CLIENT • BUILT FOR MINECRAFT PLAYERS
   </div>
+
 </main>
 
 <script>
@@ -238,12 +484,14 @@ function updateAccount() {
   if (selectedAccount) {
     display.textContent = "Selected account: " + selectedAccount;
     document.getElementById("username").value = selectedAccount;
+    document.getElementById("accountStatus").textContent = selectedAccount;
   } else {
     display.textContent = "No local account selected.";
+    document.getElementById("accountStatus").textContent = "NOT SET";
   }
 }
 
-function saveAccount() {
+async function saveAccount() {
   const username = document.getElementById("username").value.trim();
 
   if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) {
@@ -252,13 +500,24 @@ function saveAccount() {
     return;
   }
 
-  selectedAccount = username;
-  localStorage.setItem("vanishedUsername", username);
+  try {
+    const result = await window.vanished.saveLocalAccount(username);
 
-  updateAccount();
+    if (!result.success) {
+      throw new Error(result.error);
+    }
 
-  document.getElementById("message").textContent =
-    "Local profile saved successfully!";
+    selectedAccount = result.username;
+    localStorage.setItem("vanishedUsername", username);
+    updateAccount();
+
+    document.getElementById("message").textContent =
+      "Local profile saved successfully!";
+
+  } catch (error) {
+    document.getElementById("message").textContent =
+      error.message || "Could not save account.";
+  }
 }
 
 function microsoftLogin() {
@@ -281,11 +540,14 @@ function launchGame() {
 function showAccounts() {
   document.getElementById("message").textContent =
     "Your local account: " + (selectedAccount || "None");
+  document.getElementById("launch-panel").scrollIntoView({behavior:"smooth"});
 }
 
 function showVersions() {
+  const version = document.getElementById("version").value;
   document.getElementById("message").textContent =
-    "Selected version: " + document.getElementById("version").value;
+    "Selected version: " + (version || "Loading");
+  document.getElementById("launch-panel").scrollIntoView({behavior:"smooth"});
 }
 
 function showSettings() {
@@ -293,9 +555,6 @@ function showSettings() {
     "More settings coming soon!";
 }
 
-updateAccount();
-</script>
-<script>
 async function loadMinecraftVersions() {
   const dropdown = document.getElementById("version");
 
@@ -319,15 +578,26 @@ async function loadMinecraftVersions() {
 
     if (dropdown.options.length > 0) {
       dropdown.selectedIndex = 0;
+      document.getElementById("versionStatus").textContent =
+        dropdown.value;
     }
 
+    dropdown.addEventListener("change", () => {
+      document.getElementById("versionStatus").textContent =
+        dropdown.value || "NOT SET";
+    });
+
   } catch (error) {
-    dropdown.innerHTML = '<option value="">Could not load versions</option>';
+    dropdown.innerHTML =
+      '<option value="">Could not load versions</option>';
+    document.getElementById("versionStatus").textContent = "OFFLINE";
     console.error(error);
   }
 }
 
+updateAccount();
 window.addEventListener("DOMContentLoaded", loadMinecraftVersions);
 </script>
+
 </body>
 </html>
