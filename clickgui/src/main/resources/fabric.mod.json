@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "vanished_clickgui",
+  "version": "${version}",
+  "name": "Vanished Client ClickGUI",
+  "description": "The in-game settings menu for Vanished Client. Press Right Shift to open.",
+  "authors": ["Vanished Client"],
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.vanished.clickgui.VanishedClickGui"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
