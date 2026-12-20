@@ -1,0 +1,103 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vanished Client</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #100b1c;
+      color: white;
+      font-family: Arial, sans-serif;
+      min-height: 100vh;
+    }
+    .sidebar {
+      position: fixed;
+      width: 220px;
+      height: 100vh;
+      background: #171025;
+      padding: 30px 20px;
+    }
+    .logo { color: #bd82ff; font-size: 27px; font-weight: bold; }
+    .menu { margin-top: 55px; }
+    .menu div {
+      padding: 16px;
+      margin-bottom: 10px;
+      color: #aaa;
+      border-radius: 10px;
+    }
+    .menu .active { background: #35204e; color: white; }
+    main { margin-left: 220px; padding: 55px; }
+    h1 { font-size: 38px; }
+    .subtitle { color: #aaa; }
+    .panel {
+      margin-top: 35px;
+      padding: 30px;
+      background: #1c1429;
+      border: 1px solid #38264e;
+      border-radius: 18px;
+      max-width: 700px;
+    }
+    select, input {
+      width: 100%;
+      padding: 14px;
+      margin: 12px 0;
+      border: 1px solid #49345f;
+      border-radius: 9px;
+      background: #100b1c;
+      color: white;
+    }
+    button {
+      border: none;
+      border-radius: 9px;
+      padding: 15px 25px;
+      background: #9b5de5;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #b47af5; }
+    .play { width: 100%; margin-top: 15px; }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="logo">VANISHED</div>
+    <div class="menu">
+      <div class="active">Home</div>
+      <div>Accounts</div>
+      <div>Versions</div>
+      <div>Settings</div>
+    </div>
+  </aside>
+
+  <main>
+    <h1>Welcome to Vanished Client</h1>
+    <p class="subtitle">Your Minecraft. Your Experience.</p>
+
+    <section class="panel">
+      <h2>Launch Minecraft</h2>
+      <label>Minecraft Version</label>
+      <select id="version">
+        <option value="1.21.11">1.21.11</option>
+        <option value="1.21.8">1.21.8</option>
+        <option value="1.20.1">1.20.1</option>
+        <option value="1.8.9">1.8.9</option>
+      </select>
+
+      <h3>Account</h3>
+      <input placeholder="Local username" maxlength="16">
+      <button onclick="alert('Account setup coming soon!')">
+        Add Local Account
+      </button>
+
+      <button class="play" onclick="alert('Launcher engine coming soon!')">
+        PLAY
+      </button>
+    </section>
+  </main>
+</body>
+</html>
