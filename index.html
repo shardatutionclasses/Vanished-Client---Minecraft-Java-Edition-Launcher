@@ -2,102 +2,302 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Vanished Client</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: #100b1c;
-      color: white;
-      font-family: Arial, sans-serif;
-      min-height: 100vh;
-    }
-    .sidebar {
-      position: fixed;
-      width: 220px;
-      height: 100vh;
-      background: #171025;
-      padding: 30px 20px;
-    }
-    .logo { color: #bd82ff; font-size: 27px; font-weight: bold; }
-    .menu { margin-top: 55px; }
-    .menu div {
-      padding: 16px;
-      margin-bottom: 10px;
-      color: #aaa;
-      border-radius: 10px;
-    }
-    .menu .active { background: #35204e; color: white; }
-    main { margin-left: 220px; padding: 55px; }
-    h1 { font-size: 38px; }
-    .subtitle { color: #aaa; }
-    .panel {
-      margin-top: 35px;
-      padding: 30px;
-      background: #1c1429;
-      border: 1px solid #38264e;
-      border-radius: 18px;
-      max-width: 700px;
-    }
-    select, input {
-      width: 100%;
-      padding: 14px;
-      margin: 12px 0;
-      border: 1px solid #49345f;
-      border-radius: 9px;
-      background: #100b1c;
-      color: white;
-    }
-    button {
-      border: none;
-      border-radius: 9px;
-      padding: 15px 25px;
-      background: #9b5de5;
-      color: white;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    button:hover { background: #b47af5; }
-    .play { width: 100%; margin-top: 15px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vanished Client</title>
+
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #0b0812;
+  color: white;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: fixed;
+  width: 230px;
+  height: 100vh;
+  background: #120d1d;
+  padding: 30px 20px;
+  border-right: 1px solid #30203f;
+}
+
+.logo {
+  font-size: 25px;
+  font-weight: bold;
+  color: #bd79ff;
+  letter-spacing: 3px;
+}
+
+.menu {
+  margin-top: 60px;
+}
+
+.menu button {
+  width: 100%;
+  padding: 16px;
+  margin-bottom: 12px;
+  text-align: left;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #aaa;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.menu button.active,
+.menu button:hover {
+  background: #38204f;
+  color: white;
+}
+
+main {
+  margin-left: 230px;
+  padding: 45px;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.status {
+  color: #a978e5;
+  font-size: 13px;
+}
+
+h1 {
+  font-size: 36px;
+  margin-bottom: 10px;
+}
+
+.subtitle {
+  color: #999;
+}
+
+.panel {
+  background: #171020;
+  border: 1px solid #39264d;
+  border-radius: 16px;
+  padding: 28px;
+  margin-top: 35px;
+  max-width: 700px;
+}
+
+h2 {
+  margin-bottom: 22px;
+}
+
+label {
+  display: block;
+  color: #bbb;
+  margin-top: 18px;
+  margin-bottom: 9px;
+}
+
+input, select {
+  width: 100%;
+  padding: 15px;
+  background: #0d0915;
+  border: 1px solid #49345f;
+  border-radius: 9px;
+  color: white;
+  outline: none;
+}
+
+button {
+  cursor: pointer;
+}
+
+.primary {
+  background: #984ee5;
+  color: white;
+  border: none;
+  border-radius: 9px;
+  padding: 14px 20px;
+  font-weight: bold;
+  margin-top: 15px;
+}
+
+.primary:hover {
+  background: #b477f5;
+}
+
+.secondary {
+  background: #292034;
+  color: white;
+  border: 1px solid #63427f;
+  border-radius: 9px;
+  padding: 14px 20px;
+  margin-top: 12px;
+}
+
+.play {
+  display: block;
+  width: 100%;
+  margin-top: 25px;
+  padding: 18px;
+  font-size: 17px;
+}
+
+.account-info {
+  color: #aaa;
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+#message {
+  margin-top: 15px;
+  color: #c28aff;
+  font-size: 14px;
+}
+
+.footer {
+  margin-top: 35px;
+  color: #625b6b;
+  font-size: 12px;
+}
+</style>
 </head>
+
 <body>
-  <aside class="sidebar">
-    <div class="logo">VANISHED</div>
-    <div class="menu">
-      <div class="active">Home</div>
-      <div>Accounts</div>
-      <div>Versions</div>
-      <div>Settings</div>
+
+<aside class="sidebar">
+  <div class="logo">VANISHED</div>
+
+  <div class="menu">
+    <button class="active">⌂ Home</button>
+    <button onclick="showAccounts()">♙ Accounts</button>
+    <button onclick="showVersions()">▣ Versions</button>
+    <button onclick="showSettings()">⚙ Settings</button>
+  </div>
+</aside>
+
+<main>
+  <div class="top">
+    <div>
+      <h1>Welcome Back!</h1>
+      <p class="subtitle">Your Minecraft. Your Experience.</p>
     </div>
-  </aside>
+    <div class="status">● VANISHED CLIENT</div>
+  </div>
 
-  <main>
-    <h1>Welcome to Vanished Client</h1>
-    <p class="subtitle">Your Minecraft. Your Experience.</p>
+  <section class="panel">
+    <h2>Launch Minecraft</h2>
 
-    <section class="panel">
-      <h2>Launch Minecraft</h2>
-      <label>Minecraft Version</label>
-      <select id="version">
-        <option value="1.21.11">1.21.11</option>
-        <option value="1.21.8">1.21.8</option>
-        <option value="1.20.1">1.20.1</option>
-        <option value="1.8.9">1.8.9</option>
-      </select>
+    <label>Minecraft Version</label>
+    <select id="version">
+      <option value="1.21.11">Minecraft 1.21.11</option>
+      <option value="1.21.8">Minecraft 1.21.8</option>
+      <option value="1.20.1">Minecraft 1.20.1</option>
+      <option value="1.8.9">Minecraft 1.8.9</option>
+    </select>
 
-      <h3>Account</h3>
-      <input placeholder="Local username" maxlength="16">
-      <button onclick="alert('Account setup coming soon!')">
-        Add Local Account
-      </button>
+    <label>Local Account Username</label>
+    <input id="username"
+      type="text"
+      maxlength="16"
+      placeholder="Enter your Minecraft username">
 
-      <button class="play" onclick="alert('Launcher engine coming soon!')">
-        PLAY
-      </button>
-    </section>
-  </main>
+    <button class="primary" onclick="saveAccount()">
+      SAVE LOCAL ACCOUNT
+    </button>
+
+    <p class="account-info" id="savedAccount">
+      No local account selected.
+    </p>
+
+    <button class="secondary" onclick="microsoftLogin()">
+      SIGN IN WITH MICROSOFT
+    </button>
+
+    <button class="primary play" onclick="launchGame()">
+      PLAY
+    </button>
+
+    <p id="message"></p>
+  </section>
+
+  <div class="footer">
+    VANISHED CLIENT • UNOFFICIAL MINECRAFT LAUNCHER
+  </div>
+</main>
+
+<script>
+let selectedAccount = localStorage.getItem("vanishedUsername");
+
+function updateAccount() {
+  const display = document.getElementById("savedAccount");
+
+  if (selectedAccount) {
+    display.textContent = "Selected account: " + selectedAccount;
+    document.getElementById("username").value = selectedAccount;
+  } else {
+    display.textContent = "No local account selected.";
+  }
+}
+
+function saveAccount() {
+  const username = document.getElementById("username").value.trim();
+
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) {
+    document.getElementById("message").textContent =
+      "Enter a username of 3–16 letters, numbers or underscores.";
+    return;
+  }
+
+  selectedAccount = username;
+  localStorage.setItem("vanishedUsername", username);
+
+  updateAccount();
+
+  document.getElementById("message").textContent =
+    "Local profile saved successfully!";
+}
+
+function microsoftLogin() {
+  document.getElementById("message").textContent =
+    "Microsoft authentication will be connected in a later update.";
+}
+
+function launchGame() {
+  if (!selectedAccount) {
+    document.getElementById("message").textContent =
+      "Please save a local account first.";
+    return;
+  }
+
+  document.getElementById("message").textContent =
+    "Profile ready: " + selectedAccount +
+    ". Minecraft launch engine is not connected yet.";
+}
+
+function showAccounts() {
+  document.getElementById("message").textContent =
+    "Your local account: " + (selectedAccount || "None");
+}
+
+function showVersions() {
+  document.getElementById("message").textContent =
+    "Selected version: " + document.getElementById("version").value;
+}
+
+function showSettings() {
+  document.getElementById("message").textContent =
+    "More settings coming soon!";
+}
+
+updateAccount();
+</script>
+
 </body>
 </html>
