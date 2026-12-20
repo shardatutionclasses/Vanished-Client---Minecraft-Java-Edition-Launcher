@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld("vanished", {
   addCustomMod: (data) => ipcRenderer.invoke("add-custom-mod", data),
   removeCustomMod: (data) => ipcRenderer.invoke("remove-custom-mod", data),
   chooseSkinFile: () => ipcRenderer.invoke("choose-skin-file"),
+  saveLocalSkin: (data) => ipcRenderer.invoke("save-local-skin", data),
   applyMinecraftSkin: (data) => ipcRenderer.invoke("apply-minecraft-skin", data),
   resetMinecraftSkin: () => ipcRenderer.invoke("reset-minecraft-skin"),
 
