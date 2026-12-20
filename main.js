@@ -99,7 +99,7 @@ ipcMain.handle("launch-minecraft", async (event, data) => {
       throw new Error("Please save a valid local username first.");
     }
 
-    if (!/^1\.\d+(?:\.\d+)?$/.test(version)) {
+    if (!/^\d+\.\d+(?:\.\d+)?$/.test(version)) {
       throw new Error("Please select a valid Minecraft release.");
     }
 
