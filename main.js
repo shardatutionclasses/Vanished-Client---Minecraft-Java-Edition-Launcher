@@ -409,6 +409,114 @@ ipcMain.handle("save-local-account", async (event, username) => {
   return { success: true, username };
 });
 
+async function downloadVerifiedFile(url, destination, expectedHashes = {}) {
+  const response = await fetch(url, { headers: { "User-Agent": "VanishedClient/1.0" } });
+  if (!response.ok) throw new Error("Download failed (" + response.status + "): " + url);
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (expectedHashes.sha512) {
+    const actual = crypto.createHash("sha512").update(buffer).digest("hex");
+    if (actual.toLowerCase() !== expectedHashes.sha512.toLowerCase()) {
+      throw new Error("Downloaded file failed SHA-512 verification.");
+    }
+  } else if (expectedHashes.sha1) {
+    const actual = crypto.createHash("sha1").update(buffer).digest("hex");
+    if (actual.toLowerCase() !== expectedHashes.sha1.toLowerCase()) {
+      throw new Error("Downloaded file failed SHA-1 verification.");
+    }
+  }
+  await fs.mkdir(path.dirname(destination), { recursive: true });
+  const temporary = destination + ".tmp";
+  await fs.writeFile(temporary, buffer);
+  await fs.rename(temporary, destination);
+}
+
+async function installFabricFpsModpack(gameRoot, minecraftVersion, javaPath, event) {
+  const status = message => {
+    if (event?.sender && !event.sender.isDestroyed()) {
+      event.sender.send("minecraft-launch-status", { type: "progress", message });
+    }
+  };
+
+  status("Finding a compatible Fabric Loader...");
+  const loaderVersions = await fetchJson(
+    "https://meta.fabricmc.net/v2/versions/loader/" + encodeURIComponent(minecraftVersion)
+  );
+  const selectedLoader = loaderVersions.find(item => item.loader?.stable) || loaderVersions[0];
+  if (!selectedLoader?.loader?.version) {
+    throw new Error("Fabric does not currently support Minecraft " + minecraftVersion + ".");
+  }
+  const loaderVersion = selectedLoader.loader.version;
+  const fabricId = "fabric-loader-" + loaderVersion + "-" + minecraftVersion;
+
+  const installerVersions = await fetchJson("https://meta.fabricmc.net/v2/versions/installer");
+  const installer = installerVersions.find(item => item.stable) || installerVersions[0];
+  if (!installer?.url) throw new Error("Could not find the official Fabric installer.");
+
+  const installerPath = path.join(app.getPath("userData"), "downloads", "fabric-installer-" + installer.version + ".jar");
+  try {
+    await fs.access(installerPath);
+  } catch {
+    status("Downloading official Fabric installer...");
+    await downloadVerifiedFile(installer.url, installerPath);
+  }
+
+  status("Installing Fabric Loader " + loaderVersion + "...");
+  await fs.mkdir(gameRoot, { recursive: true });
+  await execFileAsync(javaPath, [
+    "-jar", installerPath, "client", "-dir", gameRoot,
+    "-mcversion", minecraftVersion, "-loader", loaderVersion, "-noprofile"
+  ], { timeout: 180000, maxBuffer: 10 * 1024 * 1024 });
+
+  const profilePath = path.join(gameRoot, "versions", fabricId, fabricId + ".json");
+  try {
+    await fs.access(profilePath);
+  } catch {
+    throw new Error("Fabric installer finished but its version profile was not created.");
+  }
+
+  status("Downloading compatible FPS mods...");
+  const modsDirectory = path.join(gameRoot, "mods");
+  await fs.mkdir(modsDirectory, { recursive: true });
+  const projects = ["sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling", "fabric-api"];
+  const installed = [];
+  const skipped = [];
+
+  for (const slug of projects) {
+    try {
+      const endpoint = "https://api.modrinth.com/v2/project/" + slug +
+        "/version?game_versions=" + encodeURIComponent(JSON.stringify([minecraftVersion])) +
+        "&loaders=" + encodeURIComponent(JSON.stringify(["fabric"]));
+      const versionsResponse = await fetch(endpoint, {
+        headers: { "User-Agent": "VanishedClient/1.0 (support@vanishedclient.invalid)" }
+      });
+      if (!versionsResponse.ok) throw new Error("Modrinth returned " + versionsResponse.status);
+      const versions = await versionsResponse.json();
+      const compatible = versions.find(item => item.version_type === "release" && Array.isArray(item.files) && item.files.length);
+      if (!compatible) {
+        skipped.push(slug);
+        continue;
+      }
+      const file = compatible.files.find(item => item.primary) || compatible.files[0];
+      const safeName = path.basename(String(file.filename || ""));
+      if (!safeName || safeName === "." || safeName === ".." || !safeName.toLowerCase().endsWith(".jar")) {
+        skipped.push(slug);
+        continue;
+      }
+      await downloadVerifiedFile(file.url, path.join(modsDirectory, safeName), file.hashes || {});
+      installed.push(slug);
+    } catch (error) {
+      console.warn("[Vanished Modpack] Skipped " + slug + ":", error.message);
+      skipped.push(slug);
+    }
+  }
+
+  if (!installed.includes("sodium")) {
+    throw new Error("No compatible Sodium release was found for Minecraft " + minecraftVersion + ". Try another Minecraft version.");
+  }
+  status("Fabric FPS Modpack ready (" + installed.length + " mods installed).");
+  return { versionId: fabricId, installed, skipped };
+}
+
 // Apply a small set of supported Minecraft video options before launch.
 async function applyPerformancePreset(gameRoot, requestedPreset) {
   const presets = {
@@ -513,10 +621,18 @@ ipcMain.handle("launch-minecraft", async (event, data) => {
     });
 
     const javaPath = await resolveJavaRuntime(version, event);
-
-    const gameRoot = path.join(app.getPath("userData"), "minecraft");
+    const selectedModpack = data?.modpack === "fabric-fps" ? "fabric-fps" : "vanilla";
+    const gameRoot = selectedModpack === "fabric-fps"
+      ? path.join(app.getPath("userData"), "minecraft", "instances", "fabric-" + version)
+      : path.join(app.getPath("userData"), "minecraft");
     const fpsPreset = ["fps", "balanced", "quality"].includes(data?.fpsPreset)
       ? data.fpsPreset : "fps";
+
+    let launchVersion = { number: version, type: "release" };
+    if (selectedModpack === "fabric-fps") {
+      const fabricResult = await installFabricFpsModpack(gameRoot, version, javaPath, event);
+      launchVersion = { number: version, type: "release", custom: fabricResult.versionId };
+    }
     await applyPerformancePreset(gameRoot, fpsPreset);
 
     const options = {
@@ -543,10 +659,7 @@ ipcMain.handle("launch-minecraft", async (event, data) => {
             meta: { type: "mojang" }
           },
       root: gameRoot,
-      version: {
-        number: version,
-        type: "release"
-      },
+      version: launchVersion,
       memory: {
         min: "1G",
         max: (() => {
