@@ -382,6 +382,7 @@ button {
     <button id="accountsNav" onclick="showAccounts()">♙ &nbsp; Accounts</button>
     <button id="versionsNav" onclick="showVersions()">▣ &nbsp; Versions</button>
     <button id="settingsNav" onclick="showSettings()">⚙ &nbsp; Settings</button>
+    <button id="modsNav" onclick="showMods()">▤ &nbsp; Mods</button>
   </div>
 
   <div class="sidebar-bottom">
@@ -464,6 +465,22 @@ button {
 
     <button class="primary" onclick="saveSettings()">SAVE SETTINGS</button>
     <p id="settingsMessage" class="account-info"></p>
+  </section>
+
+  <section class="panel" id="mods-panel" style="display:none;">
+    <h2>Custom Mod Manager</h2>
+    <p class="account-info">Add or remove your own Fabric .jar mods. Choose the FPS or PvP instance below. Mods must match the selected Minecraft version and Fabric Loader.</p>
+    <label for="modsTarget">Target Modpack</label>
+    <select id="modsTarget">
+      <option value="fabric-fps">Fabric FPS Boost</option>
+      <option value="pvp-fabric">Fabric PvP</option>
+    </select>
+    <label for="modsVersion">Minecraft Version</label>
+    <select id="modsVersion"><option value="">Choose a version</option></select>
+    <button class="primary" onclick="addCustomMod()">＋ ADD MOD (.JAR)</button>
+    <button class="secondary" onclick="refreshCustomMods()">REFRESH MOD LIST</button>
+    <div id="customModsList" class="account-info">Choose a version to view installed mods.</div>
+    <p id="modsMessage" class="account-info"></p>
   </section>
 
   <section class="panel" id="launch-panel">
@@ -687,9 +704,66 @@ function setActiveNav(activeId) {
   });
 }
 
+function hideMainPanels() {
+  ["settings-panel", "launch-panel", "mods-panel"].forEach(id => {
+    const panel = document.getElementById(id);
+    if (panel) panel.style.display = "none";
+  });
+  document.querySelector(".hero").style.display = "none";
+  document.querySelector(".stats").style.display = "none";
+}
+
+function showMods() {
+  setActiveNav("modsNav");
+  hideMainPanels();
+  document.getElementById("mods-panel").style.display = "block";
+  document.getElementById("mods-panel").scrollIntoView({behavior:"smooth"});
+  const versionSelect = document.getElementById("version");
+  document.getElementById("modsVersion").value = versionSelect.value;
+  refreshCustomMods();
+}
+
+async function refreshCustomMods() {
+  const version = document.getElementById("modsVersion").value;
+  const target = document.getElementById("modsTarget").value;
+  const list = document.getElementById("customModsList");
+  if (!version) { list.textContent = "Choose a Minecraft version first."; return; }
+  const result = await window.vanished.listCustomMods({ version, modpack: target });
+  if (!result.success) { list.textContent = result.error; return; }
+  if (!result.mods.length) { list.textContent = "No custom mods installed yet."; return; }
+  list.innerHTML = "";
+  result.mods.forEach(name => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;border-bottom:1px solid #30213f;";
+    const label = document.createElement("span");
+    label.textContent = name;
+    const remove = document.createElement("button");
+    remove.className = "secondary";
+    remove.textContent = "REMOVE";
+    remove.style.marginTop = "0";
+    remove.onclick = async () => {
+      const removed = await window.vanished.removeCustomMod({ version, modpack: target, filename: name });
+      document.getElementById("modsMessage").textContent = removed.success ? "Removed " + name : removed.error;
+      refreshCustomMods();
+    };
+    row.append(label, remove);
+    list.appendChild(row);
+  });
+}
+
+async function addCustomMod() {
+  const version = document.getElementById("modsVersion").value;
+  const modpack = document.getElementById("modsTarget").value;
+  if (!version) { document.getElementById("modsMessage").textContent = "Choose a Minecraft version first."; return; }
+  const result = await window.vanished.addCustomMod({ version, modpack });
+  document.getElementById("modsMessage").textContent = result.success ? "Added " + result.filename : (result.cancelled ? "No file selected." : result.error);
+  refreshCustomMods();
+}
+
 function showHome() {
   setActiveNav("homeNav");
   document.getElementById("settings-panel").style.display = "none";
+  document.getElementById("mods-panel").style.display = "none";
   document.getElementById("launch-panel").style.display = "block";
   document.querySelector(".hero").style.display = "block";
   document.querySelector(".stats").style.display = "grid";
@@ -698,6 +772,7 @@ function showHome() {
 function showSettings() {
   setActiveNav("settingsNav");
   document.getElementById("settings-panel").style.display = "block";
+  document.getElementById("mods-panel").style.display = "none";
   document.getElementById("launch-panel").style.display = "none";
   document.querySelector(".hero").style.display = "none";
   document.querySelector(".stats").style.display = "none";
@@ -760,6 +835,7 @@ const savedRam = Number(localStorage.getItem("vanishedRamGb") || 3);
 document.getElementById("ramAllocation").value = Number.isInteger(savedRam) && savedRam >= 2 && savedRam <= 12 ? String(savedRam) : "3";
 document.getElementById("fpsPreset").value = ["fps", "balanced", "quality"].includes(localStorage.getItem("vanishedFpsPreset")) ? localStorage.getItem("vanishedFpsPreset") : "fps";
 document.getElementById("modpack").value = ["fabric-fps", "pvp-fabric"].includes(localStorage.getItem("vanishedModpack")) ? localStorage.getItem("vanishedModpack") : "vanilla";
+  document.getElementById("modsTarget").value = document.getElementById("modpack").value === "pvp-fabric" ? "pvp-fabric" : "fabric-fps";
 window.addEventListener("DOMContentLoaded", () => {
   loadMinecraftVersions();
   restoreMicrosoftAccountStatus();
