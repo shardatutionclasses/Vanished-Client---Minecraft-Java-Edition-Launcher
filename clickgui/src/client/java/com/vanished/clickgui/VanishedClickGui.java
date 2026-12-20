@@ -13,6 +13,7 @@ public final class VanishedClickGui implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        ClientFeatures.register();
         KeyMapping.Category category = KeyMapping.Category.register(
             Identifier.fromNamespaceAndPath("vanished_clickgui", "main")
         );
