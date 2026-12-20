@@ -460,13 +460,7 @@ async function installFabricFpsModpack(gameRoot, minecraftVersion, javaPath, eve
     await downloadVerifiedFile(installer.url, installerPath);
   }
 
-  status("Installing Fabric Loader " + loaderVersion + "...");
   await fs.mkdir(gameRoot, { recursive: true });
-  await execFileAsync(javaPath, [
-    "-jar", installerPath, "client", "-dir", gameRoot,
-    "-mcversion", minecraftVersion, "-loader", loaderVersion, "-noprofile"
-  ], { timeout: 180000, maxBuffer: 10 * 1024 * 1024 });
-
   const profilePath = path.join(gameRoot, "versions", fabricId, fabricId + ".json");
   try {
     await fs.access(profilePath);
