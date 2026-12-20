@@ -1,0 +1,21 @@
+{
+  "name": "vanished-client",
+  "version": "1.0.0",
+  "description": "Vanished Minecraft Java Client",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.vanished.client",
+    "productName": "Vanished Client",
+    "win": {
+      "target": "nsis"
+    }
+  }
+}
