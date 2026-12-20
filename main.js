@@ -639,6 +639,85 @@ ipcMain.handle("remove-custom-mod", async (_event, data) => {
   } catch (error) { return { success: false, error: error.message }; }
 });
 
+
+function validateSkinPng(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 24 || buffer.length > 2 * 1024 * 1024) {
+    throw new Error("Skin PNG must be smaller than 2 MB.");
+  }
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  if (!buffer.subarray(0, 8).equals(signature) || buffer.toString("ascii", 12, 16) !== "IHDR") {
+    throw new Error("Selected file is not a valid PNG image.");
+  }
+  const width = buffer.readUInt32BE(16);
+  const height = buffer.readUInt32BE(20);
+  if (!((width === 64 && height === 64) || (width === 64 && height === 32))) {
+    throw new Error("Minecraft skin must be exactly 64×64 or 64×32 pixels.");
+  }
+  return { width, height };
+}
+
+ipcMain.handle("choose-skin-file", async (event) => {
+  try {
+    const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
+      title: "Choose Minecraft skin PNG", properties: ["openFile"],
+      filters: [{ name: "PNG skin", extensions: ["png"] }]
+    });
+    if (result.canceled || !result.filePaths[0]) return { success: false, cancelled: true };
+    const filePath = result.filePaths[0];
+    const buffer = await fs.readFile(filePath);
+    const dimensions = validateSkinPng(buffer);
+    return {
+      success: true, filename: path.basename(filePath),
+      base64: buffer.toString("base64"),
+      dataUrl: "data:image/png;base64," + buffer.toString("base64"),
+      ...dimensions
+    };
+  } catch (error) { return { success: false, error: error.message }; }
+});
+
+ipcMain.handle("apply-minecraft-skin", async (_event, data) => {
+  try {
+    if (!minecraftSession?.msalAccount) throw new Error("Sign in with your Microsoft account first.");
+    const refreshed = await microsoftAuth.acquireTokenSilent({
+      account: minecraftSession.msalAccount,
+      scopes: ["XboxLive.signin", "offline_access"]
+    });
+    await finishMinecraftAuthentication(refreshed.accessToken, null, refreshed.account);
+    const variant = ["classic", "slim"].includes(data?.variant) ? data.variant : "classic";
+    const buffer = Buffer.from(String(data?.base64 || ""), "base64");
+    validateSkinPng(buffer);
+    const form = new FormData();
+    form.append("variant", variant);
+    form.append("file", new Blob([buffer], { type: "image/png" }), "skin.png");
+    const response = await fetch("https://api.minecraftservices.com/minecraft/profile/skins", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + minecraftSession.accessToken },
+      body: form
+    });
+    const responseText = await response.text();
+    if (!response.ok) throw new Error("Minecraft rejected the skin (" + response.status + "): " + (responseText.slice(0, 240) || "Please try again."));
+    return { success: true, username: minecraftSession.username };
+  } catch (error) { return { success: false, error: error.message || "Could not apply skin." }; }
+});
+
+ipcMain.handle("reset-minecraft-skin", async () => {
+  try {
+    if (!minecraftSession?.msalAccount) throw new Error("Sign in with your Microsoft account first.");
+    const refreshed = await microsoftAuth.acquireTokenSilent({
+      account: minecraftSession.msalAccount,
+      scopes: ["XboxLive.signin", "offline_access"]
+    });
+    await finishMinecraftAuthentication(refreshed.accessToken, null, refreshed.account);
+    const response = await fetch("https://api.minecraftservices.com/minecraft/profile/skins/active", {
+      method: "DELETE",
+      headers: { Authorization: "Bearer " + minecraftSession.accessToken }
+    });
+    const responseText = await response.text();
+    if (!response.ok) throw new Error("Could not reset skin (" + response.status + "): " + responseText.slice(0, 200));
+    return { success: true };
+  } catch (error) { return { success: false, error: error.message || "Could not reset skin." }; }
+});
+
 ipcMain.handle("launch-minecraft", async (event, data) => {
   try {
     if (minecraftSession?.msalAccount) {
