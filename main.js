@@ -471,12 +471,35 @@ async function installFabricFpsModpack(gameRoot, minecraftVersion, javaPath, eve
   try {
     await fs.access(profilePath);
   } catch {
-    throw new Error("Fabric installer finished but its version profile was not created.");
+    status("Installing Fabric Loader " + loaderVersion + "...");
+    await execFileAsync(javaPath, [
+      "-jar", installerPath, "client", "-dir", gameRoot,
+      "-mcversion", minecraftVersion, "-loader", loaderVersion, "-noprofile"
+    ], { timeout: 180000, maxBuffer: 10 * 1024 * 1024 });
+    try {
+      await fs.access(profilePath);
+    } catch {
+      throw new Error("Fabric installer finished but its version profile was not created.");
+    }
+  }
+
+  const modsDirectory = path.join(gameRoot, "mods");
+  await fs.mkdir(modsDirectory, { recursive: true });
+  const markerPath = path.join(gameRoot, ".vanished-fabric-fps-modpack.json");
+  try {
+    const marker = JSON.parse(await fs.readFile(markerPath, "utf8"));
+    const sodiumExists = (marker.files || []).some(name => name.toLowerCase().startsWith("sodium") && name.toLowerCase().endsWith(".jar"));
+    if (marker.minecraftVersion === minecraftVersion && sodiumExists) {
+      const sodiumPath = path.join(modsDirectory, marker.files.find(name => name.toLowerCase().startsWith("sodium") && name.toLowerCase().endsWith(".jar")));
+      await fs.access(sodiumPath);
+      status("Fabric FPS Modpack is ready.");
+      return { versionId: fabricId, installed: marker.installed || [], skipped: marker.skipped || [] };
+    }
+  } catch {
+    // Missing or outdated marker: verify and install the modpack again.
   }
 
   status("Downloading compatible FPS mods...");
-  const modsDirectory = path.join(gameRoot, "mods");
-  await fs.mkdir(modsDirectory, { recursive: true });
   const projects = ["sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling", "fabric-api"];
   const installed = [];
   const skipped = [];
@@ -487,7 +510,7 @@ async function installFabricFpsModpack(gameRoot, minecraftVersion, javaPath, eve
         "/version?game_versions=" + encodeURIComponent(JSON.stringify([minecraftVersion])) +
         "&loaders=" + encodeURIComponent(JSON.stringify(["fabric"]));
       const versionsResponse = await fetch(endpoint, {
-        headers: { "User-Agent": "VanishedClient/1.0 (support@vanishedclient.invalid)" }
+        headers: { "User-Agent": "VanishedClient/1.0 (https://github.com/shardatutionclasses/Vanished-Client---Minecraft-Java-Edition-Launcher)" }
       });
       if (!versionsResponse.ok) throw new Error("Modrinth returned " + versionsResponse.status);
       const versions = await versionsResponse.json();
@@ -513,6 +536,10 @@ async function installFabricFpsModpack(gameRoot, minecraftVersion, javaPath, eve
   if (!installed.includes("sodium")) {
     throw new Error("No compatible Sodium release was found for Minecraft " + minecraftVersion + ". Try another Minecraft version.");
   }
+  const files = (await fs.readdir(modsDirectory)).filter(name => name.toLowerCase().endsWith(".jar"));
+  await fs.writeFile(markerPath, JSON.stringify({
+    minecraftVersion, fabricLoader: loaderVersion, installed, skipped, files
+  }, null, 2), "utf8");
   status("Fabric FPS Modpack ready (" + installed.length + " mods installed).");
   return { versionId: fabricId, installed, skipped };
 }
