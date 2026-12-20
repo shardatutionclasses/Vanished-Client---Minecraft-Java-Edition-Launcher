@@ -478,8 +478,9 @@ button {
     <select id="modpack">
       <option value="vanilla" selected>Vanilla Minecraft</option>
       <option value="fabric-fps">Fabric FPS Boost Modpack</option>
+      <option value="pvp-fabric">Fabric PvP Modpack — Keystrokes + CPS</option>
     </select>
-    <p class="account-info">Fabric FPS Boost installs a separate game instance with compatible Sodium, Lithium, FerriteCore and other performance mods when available. First launch needs an internet connection.</p>
+    <p class="account-info">FPS Boost installs compatible performance mods. PvP Modpack adds a Keystrokes + CPS HUD and Mod Menu. Each modpack uses a separate game instance. First launch needs an internet connection.</p>
 
     <label>Local Account Username</label>
     <input id="username"
@@ -758,7 +759,7 @@ updateAccount();
 const savedRam = Number(localStorage.getItem("vanishedRamGb") || 3);
 document.getElementById("ramAllocation").value = Number.isInteger(savedRam) && savedRam >= 2 && savedRam <= 12 ? String(savedRam) : "3";
 document.getElementById("fpsPreset").value = ["fps", "balanced", "quality"].includes(localStorage.getItem("vanishedFpsPreset")) ? localStorage.getItem("vanishedFpsPreset") : "fps";
-document.getElementById("modpack").value = localStorage.getItem("vanishedModpack") === "fabric-fps" ? "fabric-fps" : "vanilla";
+document.getElementById("modpack").value = ["fabric-fps", "pvp-fabric"].includes(localStorage.getItem("vanishedModpack")) ? localStorage.getItem("vanishedModpack") : "vanilla";
 window.addEventListener("DOMContentLoaded", () => {
   loadMinecraftVersions();
   restoreMicrosoftAccountStatus();
