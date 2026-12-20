@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld("vanished", {
 
   microsoftLogin: () => ipcRenderer.invoke("microsoft-login"),
 
+  getMicrosoftAccountStatus: () => ipcRenderer.invoke("get-microsoft-account-status"),
+
   signOut: () => ipcRenderer.invoke("sign-out"),
 
   onMicrosoftDeviceCode: (callback) => {
